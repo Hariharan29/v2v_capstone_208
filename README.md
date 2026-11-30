@@ -36,6 +36,10 @@ and the results characterise what that does.
 XChaCha20-Poly1305, hybrid key agreement, per-epoch rotation. Each vehicle
 escalates its own mode on detection and times out back — **no central manager**.
 
+## Architecture
+<img width="1376" height="768" alt="208_1" src="https://github.com/user-attachments/assets/c6c37f6c-5235-4238-bf7a-88ff98dac1ee" />
+
+
 ## Headline results
 
 All measured, all with their caveats stated at the point of use.
