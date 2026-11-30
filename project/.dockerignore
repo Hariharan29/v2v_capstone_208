@@ -1,0 +1,79 @@
+# Docker build context excludes.
+#
+# THE IMPORTANT ONE IS `dataset/`. It is ~15GB once populated. Docker uploads
+# the entire build context to the daemon before running any COPY, so without
+# this line every `docker compose build` would ship 15GB per image — minutes
+# to hours of "sending build context" for data the images never COPY anyway.
+# The dataset reaches the containers as a read-only BIND MOUNT at runtime
+# (see docker-compose.yml), never as an image layer.
+dataset/
+
+# Training-side material — the images never load these, and the notebooks
+# alone are ~1.8MB of build context.
+gbt-tcn_v1.ipynb
+build_notebook.py
+ids_gbt_tcn/
+veremi_nextgen/
+*.log
+
+# Run evidence and the analysis harness. The exported run logs alone were 6.1MB
+# of build context, and the analysis tools would pull pandas/pyarrow into images
+# that never use them.
+docker-logs-*.csv
+benchmark/
+
+# EXCEPT the in-container diagnostic (H.65/H.68). The Dockerfile COPYs this one
+# file, and an excluded path makes the build fail outright:
+#
+#   ERROR [vehicle 19/21] COPY benchmark/diagnose_stage2_threads.py ...
+#   failed to compute cache key: "/benchmark/diagnose_stage2_threads.py": not found
+#
+# The comment that stood here previously asserted "No Dockerfile COPYs either —
+# verified against all three". That was true when written and stopped being true
+# the moment the COPY was added, which is exactly how this broke. A negation is
+# used rather than narrowing `benchmark/`, so the default stays "exclude
+# everything" and each exception has to be stated deliberately.
+#
+# Docker evaluates patterns in order with LAST MATCH WINNING, and the presence
+# of any negation stops it pruning the parent directory, so re-including a file
+# from under an excluded directory works here (unlike .gitignore).
+!benchmark/diagnose_stage2_threads.py
+
+# Docs / planning
+BUILD_PLAN.md
+CLAUDE.md
+HANDOFF.md
+README.md
+SETUP.md
+V2V_FL_IDS_Requirements-270726.md
+*.md
+!model/README.md
+
+# Tests run on the host, not inside the images
+tests/
+
+# Python / editor noise
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.vscode/
+.idea/
+.git/
+.claude/
+
+# Host-specific emulation artifacts (BUILD_PLAN H.17.4). Generated per machine
+# by benchmark/constrained_sim.py --measure; committing one machine's copy
+# means another host silently runs with the wrong CPU quota.
+docker-compose.nxp_*.yml
+docker-compose.raspberry_*.yml
+benchmark/results/constrained_sim.json
+constrained_sim.json
+
+# H.75.6: .env is HOST-SIDE configuration. Docker Compose reads it on the host
+# and injects the values as environment variables; the file itself must never
+# reach the image. If it did, a value baked into the build context would be one
+# COPY away from beating the compose passthrough — exactly the H.20/H.43 trap
+# the config surface exists to close. .env.example is documentation and is
+# excluded for the same reason.
+.env
+.env.example

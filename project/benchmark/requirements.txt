@@ -1,0 +1,46 @@
+# Host-side dependencies for the analysis and benchmark tooling (H.97)
+# =============================================================================
+# WHY THIS FILE EXISTS. Until 2026-08-16 there was NO host-side requirements
+# file. The three container images pin their dependencies
+# (vehicle/, attacker/, fl_server/requirements.txt) and the HOST venv pinned
+# nothing — so the machine that runs `benchmark_crypto.py`, `constrained_sim.py`
+# and the crypto tests drifted to a different pqcrypto, and the benchmark died
+# with a bare
+#
+#     ImportError: cannot import name 'falcon_512' from 'pqcrypto.sign'
+#
+# This is the project's own recurring failure shape (CLAUDE.md: "the setting
+# exists in two places and the wrong one silently wins") with the count at
+# three-images-to-zero-hosts.
+#
+# THE CRYPTO PINS MUST EQUAL THE IMAGE PINS. The host tooling MEASURES what the
+# containers RUN; a different library version measures something this system
+# does not ship. `tests/test_phase47_host_env.py` asserts they are equal, and
+# `benchmark_crypto.py` refuses to run if the installed version disagrees.
+#
+#     pip install -r benchmark/requirements.txt
+#
+# Not installed here on purpose: torch, lightgbm, flwr. Those are container
+# concerns, and the tooling that needs them imports them conditionally.
+#
+# REDIS MOVED HERE (H.110). It was listed above as a container concern, and
+# that was true until the live dashboard began running as a HOST process
+# that subscribes to bsm:broadcast. The first real run failed with
+# `subscriber unavailable: No module named 'redis'` — the same
+# one-consumer-has-it-the-other-does-not shape this file exists to close.
+
+# ── Crypto: MUST MATCH vehicle/attacker/fl_server requirements.txt ───────────
+pqcrypto==0.3.4         # ML-KEM-768/1024 + FALCON-512/1024
+cryptography>=44.0.2    # ECDSA/ECDH P-256, AES-256-GCM, HKDF
+PyNaCl>=1.6.2           # XChaCha20-Poly1305
+
+# ── Live dashboard (benchmark/live/) ────────────────────────────────────────
+redis>=5.0.0            # read-only BSM subscriber; same floor as vehicle/
+
+# ── Analysis, figures and tables ────────────────────────────────────────────
+numpy>=1.24.0,<2.0.0
+matplotlib>=3.7.0       # make_figures.py
+
+# ── Dataset-touching tools (dt_reference.py, replay_source checks) ──────────
+pyarrow>=14.0.0
+pandas>=2.0.0

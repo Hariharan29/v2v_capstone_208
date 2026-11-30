@@ -1,0 +1,213 @@
+{
+  "model": "v1",
+  "v0_vs_v1_like_for_like": {
+    "shared_classes": 15,
+    "v0_macro_f1": 0.7772,
+    "v1_macro_f1": 0.7852,
+    "delta": 0.008000000000000007,
+    "published_delta_is_misleading": true,
+    "v0_only_classes": [
+      "trafficCongestionSybil"
+    ]
+  },
+  "primary_catch_nextgen": {
+    "citation": "Hermann et al., VeReMi NextGen: A Dataset for Evaluating Misbehavior Detection Systems in VANETs, IEEE VNC 2026",
+    "scenarios": [
+      "urban_2AM",
+      "urban_7AM",
+      "highway_2AM",
+      "highway_7AM"
+    ],
+    "per_class": [
+      {
+        "class": "accelerationMultiplication",
+        "catch_f1": 0.0775,
+        "ours_f1": 0.867,
+        "delta": 0.7895
+      },
+      {
+        "class": "constantPositionOffset",
+        "catch_f1": 0.6675,
+        "ours_f1": 0.823,
+        "delta": 0.15549999999999997
+      },
+      {
+        "class": "constantSpeedOffset",
+        "catch_f1": 0.5075000000000001,
+        "ours_f1": 0.84,
+        "delta": 0.3324999999999999
+      },
+      {
+        "class": "dataReplay",
+        "catch_f1": 0.32,
+        "ours_f1": 0.876,
+        "delta": 0.556
+      },
+      {
+        "class": "dosAttack",
+        "catch_f1": 0.3225,
+        "ours_f1": 0.999,
+        "delta": 0.6765
+      },
+      {
+        "class": "feignedBraking",
+        "catch_f1": 0.045,
+        "ours_f1": 0.878,
+        "delta": 0.833
+      },
+      {
+        "class": "positionMirroring",
+        "catch_f1": 0.145,
+        "ours_f1": 0.131,
+        "delta": -0.013999999999999985
+      },
+      {
+        "class": "randomPositionOffset",
+        "catch_f1": 0.9025,
+        "ours_f1": 0.999,
+        "delta": 0.09650000000000003
+      },
+      {
+        "class": "randomSpeedOffset",
+        "catch_f1": 0.7475,
+        "ours_f1": 0.983,
+        "delta": 0.23549999999999993
+      },
+      {
+        "class": "reversedHeading",
+        "catch_f1": 0.565,
+        "ours_f1": 0.996,
+        "delta": 0.43100000000000005
+      },
+      {
+        "class": "suddenConstantSpeed",
+        "catch_f1": 0.33,
+        "ours_f1": 0.528,
+        "delta": 0.198
+      },
+      {
+        "class": "suddenStop",
+        "catch_f1": 0.0975,
+        "ours_f1": 0.928,
+        "delta": 0.8305
+      },
+      {
+        "class": "timeDelayAttack",
+        "catch_f1": 0.0675,
+        "ours_f1": 0.0,
+        "delta": -0.0675
+      },
+      {
+        "class": "trafficCongestionSybil",
+        "catch_f1": 0.2525,
+        "ours_f1": null
+      },
+      {
+        "class": "zeroSpeedReport",
+        "catch_f1": 0.79,
+        "ours_f1": 0.951,
+        "delta": 0.16099999999999992
+      }
+    ],
+    "catch_mean_f1": 0.3891666666666667,
+    "ours_macro_f1_attacks_only": 0.7713571428571429,
+    "better_on": 12,
+    "of": 14,
+    "task_difference": "CaTch = binary detection per attack; ours = 15-way detect-and-name"
+  },
+  "primary_fl_vanet": {
+    "citation": "Gurjar, Grover, Kheterpal & Vasilakos, J. Intelligent Information Systems 63:807-830, 2025",
+    "dataset": "VeReMi Extension",
+    "framework": "Flower",
+    "aggregations": [
+      "FedAvg",
+      "FedProx",
+      "FedYogi"
+    ],
+    "best_aggregation": "FedProx",
+    "client_counts": [
+      1,
+      3,
+      5,
+      8,
+      10
+    ],
+    "client_entity": "RSU / geographic cluster",
+    "models": [
+      "RNN",
+      "LSTM",
+      "BiLSTM",
+      "RNN-LSTM",
+      "RNN-BiLSTM"
+    ],
+    "byzantine_robust": false,
+    "adversarial_clients": false
+  },
+  "paper2": {
+    "ours": {
+      "accuracy": 0.9436868199421609,
+      "precision": 0.9550916667615851,
+      "recall": 0.7171872804472004,
+      "f1": 0.8192169090041228
+    },
+    "paper": {
+      "name": "VeReMi preprocessing paper (paper 2) \u2014 Random Forest baseline",
+      "task": "BINARY (malicious vs. benign)",
+      "accuracy": 0.887,
+      "precision": 0.871,
+      "recall": 0.903,
+      "f1": 0.887
+    },
+    "verdict": "MIXED",
+    "better_on": [
+      "accuracy",
+      "precision"
+    ],
+    "worse_on": [
+      "recall",
+      "f1"
+    ]
+  },
+  "combined": {
+    "accuracy": 0.9621,
+    "macro_f1": 0.7853,
+    "weighted_f1": 0.9513,
+    "n_classes": 15,
+    "source": "gbt-tcn_v1.ipynb executed output cells + model/stage1_metrics_*.json"
+  },
+  "paper1_collapsed": {
+    "status": "blocked on combined_pipeline_metrics_*.json"
+  },
+  "secondary_fltp": {
+    "citation": "Wang & Yan, Federated Learning-based Vehicle Trajectory Prediction against Cyberattacks",
+    "task": "trajectory PREDICTION (not misbehaviour classification)",
+    "dataset": "original VeReMi",
+    "attack_types": 5,
+    "accuracy_range": [
+      0.959,
+      0.979
+    ],
+    "exact_match": false,
+    "comparable_as": "experimental protocol only: penetration 0.25/0.50/0.75 x fleets 4/10/20",
+    "penetrations": [
+      0.25,
+      0.5,
+      0.75
+    ],
+    "fleets": [
+      4,
+      10,
+      20
+    ],
+    "sweep_status": "not run \u2014 needs a fleet"
+  },
+  "secondary_vemisnet": {
+    "citation": "VeMisNet: Enhanced Feature Engineering for Deep Learning-Based Misbehavior Detection in VANETs, J. Sensor and Actuator Networks 14(5):100, 2025",
+    "dataset": "VeReMi Extension",
+    "task": "multi-class (20 attack categories)",
+    "best_model": "BiLSTM",
+    "accuracy": 0.9981,
+    "f1": 0.9981,
+    "caveats": "SMOTE applied post train/test split; per-message rows; VeReMi Extension, which the NextGen authors measure as EASIER than NextGen (see CATCH_EXTENSION_VS_NEXTGEN)"
+  }
+}

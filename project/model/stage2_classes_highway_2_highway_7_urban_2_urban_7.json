@@ -1,0 +1,16 @@
+[
+  "accelerationMultiplication",
+  "constantPositionOffset",
+  "constantSpeedOffset",
+  "dataReplay",
+  "dosAttack",
+  "feignedBraking",
+  "positionMirroring",
+  "randomPositionOffset",
+  "randomSpeedOffset",
+  "reversedHeading",
+  "suddenConstantSpeed",
+  "suddenStop",
+  "timeDelayAttack",
+  "zeroSpeedReport"
+]

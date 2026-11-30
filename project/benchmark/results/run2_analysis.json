@@ -1,0 +1,64 @@
+{
+  "docker-logs-2026-08-04T17-16-06.579Z.csv": {
+    "attacker_ground_truth": {
+      "attacker_01": "accelerationMultiplication"
+    },
+    "crypto_escalations": 47,
+    "crypto_reverts": 47,
+    "crypto_symmetric": true,
+    "fl_rounds_seen": 10,
+    "fl_max_round": 10,
+    "krum_selections": 90,
+    "verdict": {
+      "total": 2601,
+      "true_positives": 1957,
+      "false_positives": 644,
+      "precision": 0.752402921953095,
+      "recall": null,
+      "named_subtypes_on_attackers": {
+        "accelerationMultiplication": 1319,
+        "randomSpeedOffset": 205,
+        "unknown": 195,
+        "dataReplay": 141,
+        "suddenConstantSpeed": 70,
+        "suddenStop": 21,
+        "positionMirroring": 4,
+        "zeroSpeedReport": 2
+      },
+      "false_positive_senders": {
+        "vehicle_21": 242,
+        "vehicle_28": 156,
+        "vehicle_22": 114,
+        "vehicle_27": 73,
+        "vehicle_23": 24,
+        "vehicle_26": 23,
+        "vehicle_25": 6,
+        "vehicle_29": 6
+      },
+      "subtype_naming_accuracy": 0.6739908022483393,
+      "subtype_unknown_rate": 0.09964230965763925
+    },
+    "blacklist": {
+      "total": 88,
+      "true_positives": 17,
+      "false_positives": 71,
+      "precision": 0.19318181818181818,
+      "recall": null,
+      "named_subtypes_on_attackers": {
+        "unknown": 17
+      },
+      "false_positive_senders": {
+        "vehicle_28": 15,
+        "vehicle_21": 14,
+        "vehicle_22": 11,
+        "vehicle_27": 11,
+        "vehicle_26": 8,
+        "vehicle_25": 5,
+        "vehicle_29": 4,
+        "vehicle_23": 3
+      },
+      "subtype_naming_accuracy": 0.0,
+      "subtype_unknown_rate": 1.0
+    }
+  }
+}

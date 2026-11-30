@@ -1,0 +1,13 @@
+flowchart LR
+  Docker_Compose["Docker Compose"] --> Redis_7["Redis 7"]
+  Docker_Compose["Docker Compose"] --> vehicle_containers["vehicle containers"]
+  Docker_Compose["Docker Compose"] --> attacker_containers["attacker containers"]
+  Docker_Compose["Docker Compose"] --> Flower_FL_server["Flower FL server"]
+  vehicle_containers["vehicle containers"] --> Redis_7["Redis 7"]
+  attacker_containers["attacker containers"] --> Redis_7["Redis 7"]
+  Flower_FL_server["Flower FL server"] --> Redis_7["Redis 7"]
+  host_dashboard["host dashboard"] --> Redis_7["Redis 7"]
+  vehicle_containers["vehicle containers"] --> read-only_dataset_volume["read-only dataset volume"]
+  attacker_containers["attacker containers"] --> read-only_dataset_volume["read-only dataset volume"]
+  vehicle_containers["vehicle containers"] --> model_image_artifacts["model image artifacts"]
+  Flower_FL_server["Flower FL server"] --> model_image_artifacts["model image artifacts"]

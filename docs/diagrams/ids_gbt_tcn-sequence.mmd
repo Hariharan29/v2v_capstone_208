@@ -1,0 +1,16 @@
+sequenceDiagram
+  actor User
+  participant _subset_windows as _subset_windows
+  participant add_features as add_features
+  participant build_windows as build_windows
+  participant main as main
+  participant _check_contracts as _check_contracts
+  participant _load_scaler as _load_scaler
+  _subset_windows->>add_features: direct call in indexed source
+  _subset_windows->>build_windows: direct call in indexed source
+  main->>_check_contracts: direct call in indexed source
+  main->>_load_scaler: direct call in indexed source
+  main->>_subset_windows: direct call in indexed source
+  _compute_sender_history_features->>_heading_to_unit_vector: direct call in indexed source
+  _compute_sender_history_features->>_angular_diff_deg: direct call in indexed source
+  _add_relational_features->>_angular_diff_deg: direct call in indexed source

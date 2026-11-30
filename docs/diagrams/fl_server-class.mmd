@@ -1,0 +1,14 @@
+classDiagram
+  class AggregationMetricsCollector {}
+  class FLAttackDetector {}
+  class KrumFedProxStrategy {}
+  class __init__ {}
+  class aggregation_metrics {}
+  class attack_detector {}
+  class fedprox {}
+  class krum {}
+  class server {}
+  server ..> aggregation_metrics
+  server ..> attack_detector
+  server ..> fedprox
+  server ..> krum

@@ -1,0 +1,244 @@
+{
+  "scale_factors": {
+    "Renesas R7F7015032": {
+      "median": 1943.5459800954543,
+      "min": 1023.1696603436974,
+      "max": 2478.170909714062,
+      "n": 12
+    },
+    "Aurix TC375 LK": {
+      "median": 1711.331261211219,
+      "min": 906.5879612668107,
+      "max": 2443.650933698983,
+      "n": 12
+    },
+    "Raspberry Pi 2": {
+      "median": 47.958634136013075,
+      "min": 23.51228853244849,
+      "max": 65.40627034435941,
+      "n": 12
+    },
+    "Raspberry Pi 4": {
+      "median": 5.3304901259223465,
+      "min": 5.074943480679648,
+      "max": 6.701882689984326,
+      "n": 12
+    }
+  },
+  "estimated_primitives": {
+    "ECDSA P-256 sign": {
+      "ours": 0.016464174987049773,
+      "targets": {
+        "Renesas R7F7015032": 31.998881111668716,
+        "Aurix TC375 LK": 28.175657345390096,
+        "Raspberry Pi 2": 0.7895993445552179,
+        "Raspberry Pi 4": 0.08776212219992649
+      },
+      "s32g3_low": 0.2071186083918265,
+      "s32g3_high": 0.45007162639647413,
+      "class": "ECC"
+    },
+    "ECDSA P-256 verify": {
+      "ours": 0.047913335006342095,
+      "targets": {
+        "Renesas R7F7015032": 93.121769644543,
+        "Aurix TC375 LK": 81.99558802523907,
+        "Raspberry Pi 2": 2.297858103805388,
+        "Raspberry Pi 4": 0.25540155915131607
+      },
+      "s32g3_low": 0.6027476795971058,
+      "s32g3_high": 1.309779119169071,
+      "class": "ECC"
+    },
+    "ECDH P-256 exchange": {
+      "ours": 0.03111510001190254,
+      "targets": {
+        "Renesas R7F7015032": 60.473627548401204,
+        "Aurix TC375 LK": 53.24824334608239,
+        "Raspberry Pi 2": 1.49223769757629,
+        "Raspberry Pi 4": 0.16585873338053278
+      },
+      "s32g3_low": 0.39142661077805735,
+      "s32g3_high": 0.8505754876184853,
+      "class": "ECC"
+    },
+    "AES-256-GCM encrypt": {
+      "ours": 0.00037933501289444393,
+      "targets": {
+        "Renesas R7F7015032": 0.7372550394204538,
+        "Aurix TC375 LK": 0.6491678660382227,
+        "Raspberry Pi 2": 0.01819238909838444,
+        "Raspberry Pi 4": 0.0020220415406504593
+      },
+      "s32g3_low": 0.004772018035935084,
+      "s32g3_high": 0.01036966178607913,
+      "class": "AES"
+    },
+    "AES-256-GCM decrypt": {
+      "ours": 0.000345059993378527,
+      "targets": {
+        "Renesas R7F7015032": 0.6706399630226002,
+        "Aurix TC375 LK": 0.5905119536620095,
+        "Raspberry Pi 2": 0.01654860597741587,
+        "Raspberry Pi 4": 0.0018393388875550683
+      },
+      "s32g3_low": 0.004340839774629961,
+      "s32g3_high": 0.009432705407127045,
+      "class": "AES"
+    },
+    "XChaCha20-Poly1305 encrypt": {
+      "ours": 0.0019470449933578493,
+      "targets": {
+        "Renesas R7F7015032": 3.7841714699056284,
+        "Aurix TC375 LK": 3.3320389641180777,
+        "Raspberry Pi 2": 0.0933776184828051,
+        "Raspberry Pi 4": 0.010378704111820557
+      },
+      "s32g3_low": 0.024493741703896513,
+      "s32g3_high": 0.0532252425351989,
+      "class": "ARX"
+    },
+    "XChaCha20-Poly1305 decrypt": {
+      "ours": 0.0019227749794481497,
+      "targets": {
+        "Renesas R7F7015032": 3.737001581934571,
+        "Aurix TC375 LK": 3.290504930604378,
+        "Raspberry Pi 2": 0.09221366176523386,
+        "Raspberry Pi 4": 0.010249333042318905
+      },
+      "s32g3_low": 0.024188425979872613,
+      "s32g3_high": 0.0525617872061833,
+      "class": "ARX"
+    }
+  },
+  "s32g3_published_primitives": {
+    "Kyber768 keygen": {
+      "low": 0.4012,
+      "high": 0.9575999999999999
+    },
+    "Kyber768 encap": {
+      "low": 0.49559999999999993,
+      "high": 1.2312
+    },
+    "Kyber768 decap": {
+      "low": 0.5663999999999999,
+      "high": 1.2426
+    },
+    "Kyber1024 keygen": {
+      "low": 0.6136,
+      "high": 1.5048
+    },
+    "Kyber1024 encap": {
+      "low": 0.7552,
+      "high": 1.8468
+    },
+    "Kyber1024 decap": {
+      "low": 0.826,
+      "high": 1.8524999999999998
+    },
+    "FALCON-512 keygen": {
+      "low": 109.6456,
+      "high": 135.81959999999998
+    },
+    "FALCON-512 sign": {
+      "low": 32.4264,
+      "high": 35.402699999999996
+    },
+    "FALCON-512 verify": {
+      "low": 0.3776,
+      "high": 0.5244
+    },
+    "FALCON-1024 keygen": {
+      "low": 326.29359999999997,
+      "high": 395.8365
+    },
+    "FALCON-1024 sign": {
+      "low": 70.21,
+      "high": 75.70739999999999
+    },
+    "FALCON-1024 verify": {
+      "low": 0.7788,
+      "high": 0.9974999999999999
+    }
+  },
+  "per_mode_budget": {
+    "MODE_NORMAL  (steady state)": {
+      "tx_ms": 0.3361659573051574,
+      "rx_ms": 2.4886512211722382,
+      "total_load": 0.2553007456902754,
+      "cores_of_8": 0.2553007456902754,
+      "hz": 10.0,
+      "chip_fraction": 0.031912593211284424,
+      "tx_single_thread_fraction": 0.003361659573051574,
+      "max_tx_hz": 2974.721200255985
+    },
+    "MODE_SECURE  (incident)": {
+      "tx_ms": 72.99755949211954,
+      "rx_ms": 2.886776155791299,
+      "total_load": 0.20680460610006504,
+      "cores_of_8": 0.20680460610006504,
+      "hz": 2.0,
+      "chip_fraction": 0.02585057576250813,
+      "tx_single_thread_fraction": 0.14599511898423906,
+      "max_tx_hz": 13.69908811962344
+    }
+  },
+  "effective_bsm_rate": {
+    "this laptop (measured)|normal": {
+      "sign_ms": 0.016843509999944217,
+      "period_ms": 100.01684350999994,
+      "effective_hz": 9.998315932656057,
+      "rate_drop": 0.00016840673439428856,
+      "event_loop_blocked": 0.0001684067343942939
+    },
+    "this laptop (measured)|secure": {
+      "sign_ms": 5.826551084996936,
+      "period_ms": 105.82655108499694,
+      "effective_hz": 9.449424456787105,
+      "rate_drop": 0.05505755432128954,
+      "event_loop_blocked": 0.05505755432128949
+    },
+    "NXP S32G3 (est)|normal": {
+      "sign_ms": 0.3361659573051574,
+      "period_ms": 100.33616595730516,
+      "effective_hz": 9.966496033200212,
+      "rate_drop": 0.0033503966799788287,
+      "event_loop_blocked": 0.003350396679978803
+    },
+    "NXP S32G3 (est)|secure": {
+      "sign_ms": 72.99755949211954,
+      "period_ms": 172.99755949211954,
+      "effective_hz": 5.780428365207964,
+      "rate_drop": 0.4219571634792036,
+      "event_loop_blocked": 0.4219571634792036
+    },
+    "NXP S32G274A (est)|normal": {
+      "sign_ms": 0.43701574449670466,
+      "period_ms": 100.4370157444967,
+      "effective_hz": 9.956488577318105,
+      "rate_drop": 0.004351142268189534,
+      "event_loop_blocked": 0.004351142268189607
+    },
+    "NXP S32G274A (est)|secure": {
+      "sign_ms": 94.8968273397554,
+      "period_ms": 194.89682733975542,
+      "effective_hz": 5.130919849489095,
+      "rate_drop": 0.48690801505109055,
+      "event_loop_blocked": 0.48690801505109044
+    },
+    "Raspberry Pi 4 (pub)|secure": {
+      "sign_ms": 29.75,
+      "period_ms": 129.75,
+      "effective_hz": 7.707129094412331,
+      "rate_drop": 0.22928709055876687,
+      "event_loop_blocked": 0.22928709055876687
+    },
+    "Raspberry Pi 2 (pub)|secure": {
+      "sign_ms": 132.82,
+      "period_ms": 232.82,
+      "effective_hz": 4.2951636457349025,
+      "rate_drop": 0.5704836354265097,
+      "event_loop_blocked": 0.5704836354265097
+    }
+  }
+}

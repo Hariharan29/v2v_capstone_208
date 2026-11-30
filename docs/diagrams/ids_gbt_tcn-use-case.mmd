@@ -1,0 +1,5 @@
+flowchart LR
+  actor(["Training pipeline operator"])
+  actor --> u0["Build engineered features and windows"]
+  actor --> u1["Train gate and TCN"]
+  actor --> u2["Export model and anchor artifacts"]

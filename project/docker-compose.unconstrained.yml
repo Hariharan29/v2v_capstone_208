@@ -1,0 +1,96 @@
+# docker-compose.unconstrained.yml — the CONTROL for the S32G3 override
+# ======================================================================
+# Pair this with docker-compose.nxp_s32g3.yml. Same fleet size, same code,
+# same image, same attack mode: the CPU quota is the only variable.
+#
+#   constrained    docker compose -f docker-compose.yml \
+#                                 -f docker-compose.nxp_s32g3.yml \
+#                                 up -d --scale vehicle=4
+#
+#   unconstrained  VEHICLE_CPUS=$(docker run --rm alpine nproc) \
+#                  docker compose -f docker-compose.yml \
+#                                 -f docker-compose.unconstrained.yml \
+#                                 up -d --scale vehicle=4
+#
+# WHY THIS FILE IS NEEDED AT ALL
+# ------------------------------
+# docker-compose.yml on its own is NOT the unconstrained case — its baseline
+# is cpus: "1.0", i.e. one core. Running it and calling the result
+# "unconstrained" would compare 0.1422 cores against 1.0 cores and report the
+# difference as "no CPU limit", which is false.
+#
+# There is also no way to *unset* deploy.resources.limits.cpus from an
+# override: compose merges mappings, it does not delete keys. So the quota is
+# raised to the host's core count instead. That is effectively unconstrained
+# for a container that cannot use more cores than the host has, and unlike a
+# deleted key it is a number you can state in the paper.
+#
+# RECORD THE CORE COUNT. "Unconstrained" is meaningless in a write-up without
+# it, and it is NOT the Windows core count — Docker Desktop runs a Linux VM
+# with its own CPU allocation. Get the number Docker actually has:
+#
+#     docker run --rm alpine nproc
+#
+# and pass it as VEHICLE_CPUS.
+#
+# The default is now 24.0 (H.62): the sweep machine has 24 cores, confirmed by
+# its operator. Verify with `nproc` before quoting it — the previous default of
+# 8.0 was explicitly a guess, and a guessed core count in a write-up is worse
+# than no number.
+#
+# The memory limit is deliberately NOT touched. 2G is a measured requirement
+# (BUILD_PLAN Part D / Phase 11), not a constraint knob — raising it would
+# change a second variable for no reason.
+#
+# ─────────────────────────────────────────────────────────────────────────────
+# OVERSUBSCRIPTION: READ THIS BEFORE USING THE FULL CORE COUNT
+# ─────────────────────────────────────────────────────────────────────────────
+# `cpus: 24.0` on every container of a 24-core host is deliberate
+# OVERSUBSCRIPTION — a 10-vehicle fleet may ask for 240 cores. The kernel then
+# time-slices, and which container gets served becomes a scheduling outcome
+# rather than a controlled variable.
+#
+# That is the effect the project already measured: the operator moved BACK to
+# the `cpus: 1.0` baseline in docker-compose.yml precisely because a hard
+# per-container cap distributed load more evenly than an uncapped fleet.
+# FINDINGS 7.2 is the same phenomenon from the other side — a CPU quota fixes
+# latency OR throughput, never both.
+#
+# So there are two legitimate configurations, and they answer different
+# questions:
+#
+#   VEHICLE_CPUS=24        per container, oversubscribed. Answers "what can one
+#                          receiver do with the whole machine behind it?".
+#                          Fleet-level numbers are NOT controlled.
+#
+#   VEHICLE_CPUS=$((24/N)) per container, where N is the container count.
+#                          Answers "what does the fleet do when every receiver
+#                          has a fair, equal share?". This is the honest
+#                          setting for a penetration sweep, because the
+#                          independent variable is penetration, not scheduling.
+#
+# For a 4-container cell on 24 cores that is VEHICLE_CPUS=6; for 10 containers,
+# 2; for 20, 1 — which is the docker-compose.yml baseline, i.e. the existing
+# default is already the fair-share setting at a 20-container fleet.
+
+services:
+  vehicle:
+    deploy:
+      resources:
+        limits:
+          cpus: "${VEHICLE_CPUS:-24.0}"
+
+  # The attacker is constrained by the S32G3 override too, so it must be
+  # released here as well. Leaving it pinned would make it an even worse
+  # straggler than it already is: with fraction_fit=1.0 the FL round waits for
+  # every sampled client, and this container spends 300 synthetic windows x 3
+  # local epochs building each poisoned update. In the 4-vehicle constrained
+  # run (2026-08-06, docker-logs-run1_v5) that single client took 59 s to
+  # produce one update and dragged round time from ~3.7 s to 105-166 s.
+  # Whether that gap closes without the quota is the main question this
+  # pairing exists to answer.
+  attacker:
+    deploy:
+      resources:
+        limits:
+          cpus: "${VEHICLE_CPUS:-24.0}"

@@ -1,0 +1,16 @@
+sequenceDiagram
+  actor User
+  participant should_receive as should_receive
+  participant delivery_probability as delivery_probability
+  participant family_of as family_of
+  participant get as get
+  participant target_threads as target_threads
+  participant cgroup_cpu_quota as cgroup_cpu_quota
+  should_receive->>delivery_probability: direct call in indexed source
+  family_of->>get: direct call in indexed source
+  target_threads->>cgroup_cpu_quota: direct call in indexed source
+  configure->>target_threads: direct call in indexed source
+  configure->>get: direct call in indexed source
+  configure->>cgroup_cpu_quota: direct call in indexed source
+  ingest_message->>get: direct call in indexed source
+  ingest_message->>_angular_diff_deg: direct call in indexed source

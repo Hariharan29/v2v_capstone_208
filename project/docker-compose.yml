@@ -1,0 +1,428 @@
+# docker-compose.yml — V2X IDS Federated Learning System
+# =========================================================
+#
+# Services:
+#   redis      — message broker for BSM broadcast + mode alerts
+#   vehicle    — benign vehicles  (scale via --scale vehicle=10)
+#   attacker   — adversarial vehicle (dedicated Dockerfile, separate image)
+#   fl_server  — Flower FL server: Krum aggregation + FedProx config
+#
+# Attacker runs TWO attack vectors:
+#   (A) BSM network attacks  — REAL recorded VeReMi NextGen attack traffic,
+#       replayed per attack class (BUILD_PLAN.md Part D Phase 10 item 6).
+#       ATTACK_MODE selects one of the 15 real class names, or "random".
+#   (B) FL poisoning attack  — label-flipped + noisy weight updates (beaten by Krum)
+#
+# Usage:
+#   THE NORMAL WAY is ../run.sh, which builds, waits for the fleet to be
+#   genuinely up, follows the logs, serves the dashboard, and hands off to
+#   ../stop.sh for capture and analysis:
+#
+#     bash run.sh <tag> --vehicles 15 --attackers 5
+#     bash stop.sh
+#
+#   Raw compose is for looking at the system, not for producing a result — it
+#   has no readiness gate and no capture, and `down` afterwards discards the
+#   run:
+#
+#     docker compose up redis vehicle --scale vehicle=1 --build
+#     docker compose up --scale vehicle=10 --build
+#     docker compose down -v --remove-orphans
+
+networks:
+  v2v_net:
+    driver: bridge
+    ipam:
+      config:
+        - subnet: 172.20.0.0/16
+
+# ── Shared vehicle environment (benign vehicles only) ─────────────────────────
+#
+# DO NOT ADD `FEATURE_SET` HERE (BUILD_PLAN H.39). It used to be required, and
+# had to be set IDENTICALLY on vehicle, attacker AND fl_server in every compose
+# file — nine places that all had to agree, for a setting with exactly one
+# correct value. Missing it on the vehicle raised a clear startup error naming
+# the feature contract; missing it on the server raised a torch `size mismatch
+# for tcn.0.conv1...` instead, which is correct and tells an operator nothing.
+#
+# common/constants.py is now FROZEN at the v1 contract — 25 numeric + 2
+# categorical = 27 features — and ignores the environment entirely, so setting
+# FEATURE_SET here does nothing at all. Both the vehicle and the server now
+# cross-check that contract against the shipped model/stage1_feature_cols_*.json
+# at startup and fail with a message that names it. Retraining on a different
+# feature set is a training-side choice (TRAIN_FEATURE_SET) plus new artifacts
+# in model/ plus a rebuild — never an environment variable on a container.
+x-vehicle-env: &vehicle-env
+  REDIS_HOST:              "${REDIS_HOST:-redis}"
+  REDIS_PORT:              "${REDIS_PORT:-6379}"
+  FL_SERVER_HOST:          "${FL_SERVER_HOST:-fl_server}"
+  FL_SERVER_PORT:          "${FL_SERVER_PORT:-8080}"
+  MODEL_DIR:               "${MODEL_DIR:-/app/model}"
+  PYTHONUNBUFFERED:        "1"
+  # BUILD_PLAN.md Part D / Phase 10 item 6: GENERATION_INTERVAL_S (fixed
+  # synthetic cadence) removed — vehicle/generator.py's ReplayGenerator
+  # replays REAL recorded messages at their own real inter-message interval
+  # instead. REPLAY_SCENARIO/REPLAY_SPLIT/REPLAY_SUBSET/
+  # REPLAY_SPEED_MULTIPLIER all have sensible defaults in generator.py
+  # itself (highway_2/Train/<scenario baseline>/1.0x) — override here only
+  # if a different real data slice or a faster-than-real-time demo is wanted.
+  REPLAY_SPEED_MULTIPLIER: "${REPLAY_SPEED_MULTIPLIER:-1.0}"
+  # Whether a vehicle fine-tunes Stage 2 on its own replay buffer between FL
+  # rounds. 1 is the shipped behaviour; 0 holds Stage 2 at whatever the FL
+  # server last distributed. There was no way to turn this off before H.112 —
+  # FL_CONTINUOUS gates session chaining on the SERVER, not this.
+  CONTINUAL_TRAINING_ENABLED: "${CONTINUAL_TRAINING_ENABLED:-1}"
+  # Which recorded scenario each vehicle replays.
+  #
+  # DEFAULT IS NOW A SINGLE PINNED SCENARIO (H.57 / R4), changed from "all".
+  #
+  # "all" spread containers across every scenario on disk, which meant a
+  # six-vehicle fleet drew from FOUR DIFFERENT MAPS and vehicles that never
+  # coexisted appeared to exchange messages (FINDINGS 14.2.1). It also made any
+  # radio-range model impossible: the maps sit 2-3 km apart, so a range gate
+  # would silence the entire fleet.
+  #
+  # highway_7 specifically, chosen on measurement rather than taste. Among
+  # senders alive at the same instant, the fraction of PAIRS within the
+  # dataset's own 333 m radio range:
+  #     highway_7   55.8%  -> a 6-vehicle fleet averages 8.4 of 15 pairs in range
+  #     urban_7     19.1%  -> only 2.9 of 15; the fleet would be mostly isolated
+  # highway_7 therefore gives realistic PARTIAL connectivity — neighbours that
+  # come and go — rather than either a fully-connected or a silent fleet.
+  #
+  # Override for a specific experiment:
+  #   REPLAY_SCENARIO=all        docker compose up ...   <- pre-H.57 behaviour
+  #   REPLAY_SCENARIO=urban_7    docker compose up ...   <- high-FP scenario
+  #   REPLAY_SCENARIO=highway_2  docker compose up ...   <- low-FP scenario
+  REPLAY_SCENARIO:         "${REPLAY_SCENARIO:-highway_7}"
+
+  # ── V2V channel model (H.57 / R1b) ─────────────────────────────────────────
+  # OFF by default: enabling it changes every runtime number, so it must be an
+  # explicit experimental choice, never an inherited one.
+  #   V2V_CHANNEL_MODEL=1   master switch
+  #   V2V_PACKET_LOSS=1     distance-INDEPENDENT loss (safe; on when master is)
+  #   V2V_RANGE_GATE=1      distance-DEPENDENT gate. READ common/channel_model.py
+  #                         FIRST — it gates on the CLAIMED position, so it
+  #                         suppresses position-falsification attacks and must
+  #                         not be enabled for a detection-rate measurement.
+  V2V_CHANNEL_MODEL:       "${V2V_CHANNEL_MODEL:-0}"
+  V2V_PACKET_LOSS:         "${V2V_PACKET_LOSS:-1}"
+  V2V_RANGE_GATE:          "${V2V_RANGE_GATE:-0}"
+  V2V_PDR_BASE:            "${V2V_PDR_BASE:-0.95}"
+  V2V_COMM_RANGE_M:        "${V2V_COMM_RANGE_M:-333.0}"
+  V2V_PDR_FULL_RANGE_M:    "${V2V_PDR_FULL_RANGE_M:-150.0}"
+  V2V_CHANNEL_SEED:        "${V2V_CHANNEL_SEED:-0}"
+
+  # ── Settings that used to have NO passthrough at all (H.75.6) ──────────────
+  # Every one of these was read by runtime code and could not be set from the
+  # command line. Compose only injects what it DECLARES; an undeclared name is
+  # used for ${...} interpolation and nothing else. That is the H.72 trap, and
+  # a survey found 51 instances of it across the three services.
+  #
+  # THE SINGLE PLACE TO CHANGE A VALUE IS `.env`. The registry with types and
+  # reasoning is common/runtime_config.py. The equality of the three defaults
+  # (here, .env, and the Python call site) is asserted by
+  # tests/test_phase35_runtime_config.py.
+  #
+  # OMP_NUM_THREADS IS DELIBERATELY ABSENT AND MUST STAY ABSENT — cpu_budget.sh
+  # no-ops when it is already set, so declaring it reverts the H.69 thread cap.
+  REPLAY_SPLIT:            "${REPLAY_SPLIT:-Test}"
+  REPLAY_SUBSET:           "${REPLAY_SUBSET:-}"
+  IDS_STAGE1_THRESHOLD:    "${IDS_STAGE1_THRESHOLD:-}"   # empty = artifact's calibrated value
+  DT_SENDER_CLIP_MAX:      "${DT_SENDER_CLIP_MAX:-30.0}"
+  BLACKLIST_MIN_DETECTIONS: "${BLACKLIST_MIN_DETECTIONS:-3}"
+  BLACKLIST_WINDOW_S:      "${BLACKLIST_WINDOW_S:-10}"
+  BLACKLIST_FANOUT_WARN:   "${BLACKLIST_FANOUT_WARN:-3}"
+  IDS_MAX_TRACKED_SENDERS: "${IDS_MAX_TRACKED_SENDERS:-2048}"   # H.90 LRU bound on per-sender IDS state
+  IDS_TIMING_PROBE:        "${IDS_TIMING_PROBE:-1}"
+  IDS_TIMING_LOG_EVERY_S:  "${IDS_TIMING_LOG_EVERY_S:-30}"
+  IDS_RX_PROFILE:          "${IDS_RX_PROFILE:-1}"
+  IDS_RX_PROFILE_EVERY_S:  "${IDS_RX_PROFILE_EVERY_S:-30}"
+  TORCH_MAX_THREADS:       "${TORCH_MAX_THREADS:-1}"
+  # ── continual training + its rehearsal anchor (H.116/H.117) ───────────────
+  # These governed the output-space collapse in FINDINGS 31 and were module
+  # constants until H.117 — unreachable from the command line, so unsweepable.
+  REPLAY_MIN_CONFIDENCE:        "${REPLAY_MIN_CONFIDENCE:-0.9}"
+  REPLAY_MAX_PER_CLASS_FRACTION: "${REPLAY_MAX_PER_CLASS_FRACTION:-0.5}"
+  REPLAY_BUFFER_ATTACK_MAX:     "${REPLAY_BUFFER_ATTACK_MAX:-1000}"
+  CONTINUAL_MIN_WINDOWS:        "${CONTINUAL_MIN_WINDOWS:-8}"
+  CONTINUAL_ANCHOR_ENABLED:     "${CONTINUAL_ANCHOR_ENABLED:-1}"
+  CONTINUAL_ANCHOR_RATIO:       "${CONTINUAL_ANCHOR_RATIO:-1.0}"
+  CONTINUAL_ANCHOR_PATH:        "${CONTINUAL_ANCHOR_PATH:-}"
+  REPLAY_HARD_MIN_MESSAGES:     "${REPLAY_HARD_MIN_MESSAGES:-2}"
+  # NOTE: TRAIN_SAMPLE_THRESHOLD/TRAIN_TIME_INTERVAL_S removed (BUILD_PLAN.md
+  # Phase 7) — the vehicle no longer decides when FL rounds happen via a
+  # buffer-threshold/timer trigger. It holds one persistent FL connection for
+  # its whole lifetime; the (now indefinitely-running) server drives round
+  # cadence, and each round pulls whatever is currently in the replay buffers.
+
+services:
+
+  # ── Redis — message broker ──────────────────────────────────────────────────
+  redis:
+    image: redis:7-alpine
+    container_name: v2v_redis
+    networks:
+      - v2v_net
+    ports:
+      - "6379:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+    restart: unless-stopped
+
+  # ── FL Server ───────────────────────────────────────────────────────────────
+  # Starts first. Waits for the fleet to SETTLE (see FLEET_* below), then
+  # requires only Krum's floor of KRUM_F+3 clients — NOT a pinned fleet size.
+  # Attacker may also connect as an 11th client (Krum rejects its poisoned update).
+  # Runs INDEFINITELY (BUILD_PLAN.md Phase 7): NUM_ROUNDS is rounds PER
+  # CHECKPOINTED SESSION, not a total-then-exit count — the server chains
+  # sessions forever, checkpointing to MODEL_DIR/fl_checkpoint.pt between
+  # each so a process restart resumes FL progress. Clients reconnect
+  # automatically when a session ends.
+  fl_server:
+    build:
+      context: .
+      dockerfile: fl_server/Dockerfile
+    container_name: v2v_fl_server
+    environment:
+      # ── H.75.6 passthroughs: these were read by the service but
+      #    NOT declared here, so they could not be set from the command
+      #    line at all (the H.72 trap). Values live in .env; the
+      #    registry is common/runtime_config.py.
+      DT_SENDER_CLIP_MAX:           "${DT_SENDER_CLIP_MAX:-30.0}"
+      TORCH_MAX_THREADS:            "${TORCH_MAX_THREADS:-1}"
+      V2V_CHANNEL_MODEL:            "${V2V_CHANNEL_MODEL:-0}"
+      V2V_PACKET_LOSS:              "${V2V_PACKET_LOSS:-1}"
+      V2V_RANGE_GATE:               "${V2V_RANGE_GATE:-0}"
+      V2V_PDR_BASE:                 "${V2V_PDR_BASE:-0.95}"
+      V2V_COMM_RANGE_M:             "${V2V_COMM_RANGE_M:-333.0}"
+      V2V_PDR_FULL_RANGE_M:         "${V2V_PDR_FULL_RANGE_M:-150.0}"
+      V2V_CHANNEL_SEED:             "${V2V_CHANNEL_SEED:-0}"
+      # H.117 — the FL attack detector's thresholds. These produce the
+      # "9/9 attackers detected, 0 false positives" figure in FINDINGS 21.
+      # H.121 — median+MAD is the default rule; mean_sigma reproduces
+      # every run up to H.118 exactly.
+      FL_ATTACK_RULE:               "${FL_ATTACK_RULE:-median_mad}"
+      FL_ATTACK_MAD_MULT:           "${FL_ATTACK_MAD_MULT:-5.0}"
+      FL_ATTACK_OUTLIER_SIGMA:      "${FL_ATTACK_OUTLIER_SIGMA:-2.0}"
+      FL_ATTACK_FLAG_ROUNDS:        "${FL_ATTACK_FLAG_ROUNDS:-3}"
+      KRUM_TIE_ABS_EPS:             "${KRUM_TIE_ABS_EPS:-1e-9}"
+      KRUM_TIE_REL_EPS:             "${KRUM_TIE_REL_EPS:-1e-6}"
+      KRUM_COLLAPSE_DUPLICATES:     "${KRUM_COLLAPSE_DUPLICATES:-1}"
+      KRUM_HISTORY_MAX:             "${KRUM_HISTORY_MAX:-5000}"
+      METRICS_HISTORY_MAX:          "${METRICS_HISTORY_MAX:-5000}"
+      MU_FINAL:                     "${MU_FINAL:-0.1}"
+      FL_LEARNING_RATE:             "${FL_LEARNING_RATE:-1e-3}"
+      CONTINUOUS_MAX_ROUNDS:        "${CONTINUOUS_MAX_ROUNDS:-1000000}"
+      BELOW_FLOOR_BACKOFF_S:        "${BELOW_FLOOR_BACKOFF_S:-10}"
+      BELOW_FLOOR_WAIT_AFTER_ROUNDS: "${BELOW_FLOOR_WAIT_AFTER_ROUNDS:-5}"
+      VACUOUS_BACKOFF_S:            "${VACUOUS_BACKOFF_S:-5}"
+      SAMPLE_RETRY_DELAY_S:         "${SAMPLE_RETRY_DELAY_S:-2}"
+      NUM_ROUNDS:           "${NUM_ROUNDS:-10}"  # rounds per checkpointed session (see note above)
+      # H.20/H.23: NOT pinned to a fleet size. Unset here AND unset in
+      # fl_server/Dockerfile — removing them from this file alone was NOT
+      # enough, because the Dockerfile baked MIN_FIT_CLIENTS=10 into the image
+      # and an env var set in the image is still "set", so server.py's
+      # KRUM_F+3 fallback never fired. A 4-vehicle run therefore still
+      # enforced a floor of 10 and blocked. If you re-add them anywhere, they
+      # can only RAISE the floor; server.py clamps anything below KRUM_F+3.
+      #   MIN_FIT_CLIENTS / MIN_AVAIL_CLIENTS / MIN_EVAL_CLIENTS -> KRUM_F + 3
+      # Fleet settling (H.22). The clock starts when the FIRST client connects,
+      # not when the server boots — container boot measured 41-80s, so a
+      # pre-arrival timer is unknowable. No timeout before the first client.
+      FLEET_INITIAL_GRACE_S: "${FLEET_INITIAL_GRACE_S:-20}"  # after the first client, let others arrive
+      FLEET_STABLE_S:        "${FLEET_STABLE_S:-10}"  # count must hold unchanged this long
+      FLEET_CHANGE_GRACE_S:  "${FLEET_CHANGE_GRACE_S:-10}"  # re-grace after any change, then re-check
+      FLEET_LOG_EVERY_S:     "${FLEET_LOG_EVERY_S:-15}"  # progress logging; never block silently
+      FL_CONTINUOUS:        "${FL_CONTINUOUS:-1}"  # checkpoint in-flight; no session restarts
+      CHECKPOINT_EVERY_ROUNDS: "${CHECKPOINT_EVERY_ROUNDS:-10}"
+      # PASSTHROUGH, not a literal (H.58). This was `"1"`, which silently
+      # discarded the per-cell KRUM_F that run_penetration_sweep.sh exports:
+      # every sweep cell would have told Krum to assume ONE Byzantine client
+      # while, at 20v/0.75, 15 of 20 were poisoning. The sweep script's own
+      # comment warns about exactly that — "the run would look successful and
+      # mean nothing" — and compose was throwing the value away.
+      #
+      # Seventh instance of the setting-in-one-place-only failure
+      # (H.20/H.23, H.39, H.43, H.49, H.51, H.57.1). Caught by
+      # benchmark/preflight_sweep.py before the sweep ran, not after.
+      #
+      # MIN_FIT_CLIENTS / MIN_AVAIL_CLIENTS stay UNSET on purpose — server.py's
+      # _floor_env() derives them as KRUM_F+3, so they follow this value.
+      KRUM_F:               "${KRUM_F:-1}"   # assumed Byzantine clients
+      PROXIMAL_MU:          "${PROXIMAL_MU:-0.01}"
+      LOCAL_EPOCHS:         "${LOCAL_EPOCHS:-3}"
+      BATCH_SIZE:           "${BATCH_SIZE:-256}"
+      FL_SERVER_PORT:       "${FL_SERVER_PORT:-8080}"
+      MODEL_DIR:            "${MODEL_DIR:-/app/model}"
+      MU_SCHEDULE:          "${MU_SCHEDULE:-flat}"
+      PYTHONUNBUFFERED:     "1"
+    networks:
+      - v2v_net
+    ports:
+      - "8080:8080"
+    # unless-stopped (not "no"): the server checkpoints between sessions
+    # (Phase 7) specifically so a crash/restart resumes FL progress instead
+    # of losing it — that guarantee is only useful if Docker actually
+    # restarts the container automatically.
+    restart: unless-stopped
+
+  # ── Benign Vehicles ─────────────────────────────────────────────────────────
+  # Scale with: docker compose up --scale vehicle=10 --build
+  # VEHICLE_ID is derived at runtime from Redis counter (see vehicle/entrypoint.sh).
+  # Vehicle is ALWAYS benign — no ROLE env var needed.
+  vehicle:
+    build:
+      context: .
+      dockerfile: Dockerfile          # root Dockerfile = vehicle image
+    environment:
+      <<: *vehicle-env
+    # BUILD_PLAN.md Part D / Phase 10 item 7: mounted (not baked into the
+    # image) — the flattened dataset is ~15GB; baking it would multiply that
+    # by every replica. Read-only: vehicles only ever replay from it, never
+    # write. Populate project/dataset/flat/ first (see
+    # veremi_nextgen/dataset_download_links.md) — vehicle/generator.py's
+    # ReplayGenerator raises FileNotFoundError at startup if this is missing.
+    volumes:
+      - ./dataset/flat:/app/dataset/flat:ro
+    networks:
+      - v2v_net
+    depends_on:
+      redis:
+        condition: service_healthy
+    restart: "no"
+    deploy:
+      replicas: 10
+      resources:
+        limits:
+          cpus: "1.0"
+          # MEASURED (BUILD_PLAN.md Part D / Phase 11), not guessed. Total
+          # process RSS on the worst-case scenario (urban_7, the largest):
+          #   numpy+pandas          84 MB
+          #   +pyarrow              88 MB
+          #   +torch               243 MB
+          #   +lightgbm            310 MB
+          #   +Stage 2 TCN         313 MB
+          #   +ReplayGenerator     706 MB   <- parquet index scan dominates
+          # ...and that is BEFORE the real Stage 1 booster (2,572 trees) is
+          # loaded, for which no local artifact existed to measure. The old
+          # 1G limit (sized for a single Keras model) would OOM on startup.
+          # 2G leaves real headroom; re-measure once shipped artifacts land.
+          memory: 2G
+
+  # ── Attacker Vehicle ────────────────────────────────────────────────────────
+  # Dedicated image built from attacker/Dockerfile.
+  # Runs two concurrent attack loops:
+  #   (A) BSM network attacks  — malicious BSMs into bsm:broadcast
+  #   (B) FL poisoning         — label-flipped weight updates to FL server
+  #       Krum KRUM_F=1 is tuned to reject exactly this poisoned update.
+  attacker:
+    build:
+      context: .
+      dockerfile: attacker/Dockerfile   # <── separate attacker image
+    # NO container_name, and NO pinned VEHICLE_ID (BUILD_PLAN H.40). Both used
+    # to be set here and both blocked `--scale attacker=N`:
+    #   - container_name makes Compose refuse any scale above 1 (names collide)
+    #   - a pinned VEHICLE_ID made every replica announce "attacker_01", so
+    #     receivers saw one sender, the FL server got N clients with one ID,
+    #     and blacklisting one blacklisted all
+    # attacker/entrypoint.sh now derives attacker_NN from a Redis counter, the
+    # same mechanism vehicle/entrypoint.sh uses. The penetration sweep needs up
+    # to 15 attackers in one fleet, so this is a prerequisite for it.
+    #
+    # To pin a single attacker for a simple demo, set VEHICLE_ID: "attacker_01"
+    # back under environment: — an explicit value still wins over the counter.
+    environment:
+      # ── H.75.6 passthroughs: these were read by the service but
+      #    NOT declared here, so they could not be set from the command
+      #    line at all (the H.72 trap). Values live in .env; the
+      #    registry is common/runtime_config.py.
+      REPLAY_SPLIT:                 "${REPLAY_SPLIT:-Test}"
+      DT_SENDER_CLIP_MAX:           "${DT_SENDER_CLIP_MAX:-30.0}"
+      # H.117 — the campaign schedule every per-class detection rate in
+      # FINDINGS is measured against. Recorded with the run, not only in source.
+      ATTACK_CAMPAIGN_MIN_MESSAGES: "${ATTACK_CAMPAIGN_MIN_MESSAGES:-100}"
+      ATTACK_CAMPAIGN_MAX_MESSAGES: "${ATTACK_CAMPAIGN_MAX_MESSAGES:-200}"
+      ATTACK_IDLE_MIN_S:            "${ATTACK_IDLE_MIN_S:-15.0}"
+      ATTACK_IDLE_MAX_S:            "${ATTACK_IDLE_MAX_S:-45.0}"
+      REPLAY_HARD_MIN_MESSAGES:     "${REPLAY_HARD_MIN_MESSAGES:-2}"
+      TORCH_MAX_THREADS:            "${TORCH_MAX_THREADS:-1}"
+      V2V_CHANNEL_MODEL:            "${V2V_CHANNEL_MODEL:-0}"
+      V2V_PACKET_LOSS:              "${V2V_PACKET_LOSS:-1}"
+      V2V_RANGE_GATE:               "${V2V_RANGE_GATE:-0}"
+      V2V_PDR_BASE:                 "${V2V_PDR_BASE:-0.95}"
+      V2V_COMM_RANGE_M:             "${V2V_COMM_RANGE_M:-333.0}"
+      V2V_PDR_FULL_RANGE_M:         "${V2V_PDR_FULL_RANGE_M:-150.0}"
+      V2V_CHANNEL_SEED:             "${V2V_CHANNEL_SEED:-0}"
+      # Passthrough, NOT a hardcoded value (BUILD_PLAN H.51). A literal here
+      # silently overrides anything the caller exports — the same trap as the
+      # baked VEHICLE_ID in attacker/Dockerfile (H.43) and the missing
+      # REPLAY_SCENARIO (H.49): a setting the operator believes is in effect,
+      # that isn't. run_penetration_sweep.sh exports ATTACK_MODE and would have
+      # been silently ignored.
+      #
+      # Accepts "random", ONE class name, or a comma-separated list to
+      # round-robin across campaigns (H.45). A MULTI-class mix is required for
+      # any run that must support an FL claim: pinning one class collapses Krum
+      # validity to 1-3% because broadcast makes every client's buffer
+      # identical and Krum ties by construction (H.51.3).
+      ATTACK_MODE:          "${ATTACK_MODE:-random}"
+      # H.57 (R4): the attacker needs the SAME scenario pin as the vehicles.
+      # This service does not inherit the shared env block, so pinning the
+      # fleet to highway_7 while leaving this unset put the ATTACK traffic on a
+      # different map — exactly the cross-map incoherence R4 exists to remove,
+      # reintroduced through the one service that was missed. Caught by reading
+      # `docker compose config` per service rather than trusting the anchor.
+      # Same class of bug as H.43 / H.49 / H.51; see FINDINGS 14.4.
+      REPLAY_SCENARIO:      "${REPLAY_SCENARIO:-highway_7}"
+      REDIS_HOST:           "${REDIS_HOST:-redis}"
+      REDIS_PORT:           "${REDIS_PORT:-6379}"
+      FL_SERVER_HOST:       "${FL_SERVER_HOST:-fl_server}"
+      FL_SERVER_PORT:       "${FL_SERVER_PORT:-8080}"
+      MODEL_DIR:            "${MODEL_DIR:-/app/model}"
+      # Replay cadence comes from the recorded trace itself; this is only a
+      # fallback for gaps the data doesn't define (see generator.py).
+      ATTACKER_INTERVAL_S:  "${ATTACKER_INTERVAL_S:-0.1}"
+      REPLAY_SPEED_MULTIPLIER: "${REPLAY_SPEED_MULTIPLIER:-1.0}"
+      # ── FL poisoning knobs — ALL PASSTHROUGHS (H.72) ──────────────────────
+      # FL_POISON_ROUND_PROBABILITY was ABSENT here entirely, so
+      # `FL_POISON_ROUND_PROBABILITY=1.0 docker compose up` was silently
+      # discarded: compose only injects variables it DECLARES, and an undeclared
+      # name is used for ${...} interpolation and nothing else. The container
+      # fell back to attacker.py's 0.4 default.
+      #
+      # That was about to matter. The H.71 diagnosis — that Krum ties are caused
+      # by abstaining attackers all returning the identical global model — was
+      # to be tested by setting this to 1.0. The run would have executed at 0.4,
+      # reproduced the same tie rate, and been read as REFUTING the diagnosis.
+      # A wrong conclusion, not merely a wasted hour.
+      #
+      # The other three were compose LITERALS, equally un-overridable (the H.58
+      # trap). All four are passthroughs now.
+      FL_POISON_ENABLED:            "${FL_POISON_ENABLED:-true}"
+      FL_POISON_DELAY_S:            "${FL_POISON_DELAY_S:-30}"   # let benign clients connect first
+      FL_POISON_N_FAKE:             "${FL_POISON_N_FAKE:-300}"   # synthetic label-flipped windows per round
+      # Bernoulli probability that an attacker poisons a given round. At the
+      # 0.4 default an attacker ABSTAINS 60% of the time and returns the
+      # unchanged global model — identical across every abstainer, which is what
+      # produces the Krum ties measured in H.71. Set to 1.0 to remove that
+      # artefact and measure Krum without it.
+      FL_POISON_ROUND_PROBABILITY:  "${FL_POISON_ROUND_PROBABILITY:-1.0}"   # RETIRED (H.75.4); only 1.0 is accepted
+      FL_POISON_STRENGTH:           "${FL_POISON_STRENGTH:-1.0}"            # H.75.4 attack MAGNITUDE, the stealth axis
+      FL_POISON_COORDINATION_SEED:  "${FL_POISON_COORDINATION_SEED:-}"     # H.78 empty = independent; int = colluding (identical updates)
+      SYBIL_MULTI_IDENTITY:         "${SYBIL_MULTI_IDENTITY:-0}"            # H.79 many phantom sender_ids for trafficCongestionSybil
+      SYBIL_N_IDENTITIES:           "${SYBIL_N_IDENTITIES:-300}"            # H.79 phantoms per attacker container
+      PYTHONUNBUFFERED:     "1"
+    volumes:
+      # Same read-only mount the vehicles get — attacker/generator.py replays
+      # real recorded attack traffic from it (Phase 10 item 6).
+      - ./dataset/flat:/app/dataset/flat:ro
+    networks:
+      - v2v_net
+    depends_on:
+      redis:
+        condition: service_healthy
+    restart: "no"

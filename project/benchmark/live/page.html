@@ -1,0 +1,280 @@
+<meta charset="utf-8">
+<title>V2V live — fleet detection, federation, crypto</title>
+<link rel="stylesheet" href="/style.css">
+
+<header>
+  <div class="titlerow">
+    <h1>V2V live</h1>
+    <span class="sub">every number from <code>analyse_sweep.analyse()</code></span>
+    <span style="flex:1"></span>
+    <span id="badge-mode" class="pill neutral">—</span>
+    <span id="badge-state" class="pill warn">CONNECTING</span>
+  </div>
+
+  <!-- The run header. Without it no number on this page is quotable. -->
+  <div class="runbar" id="runbar"></div>
+  <p class="sub" style="padding-bottom:10px;margin:0">
+    Stage 1 operating point is read from the log and shown above with its
+    source. The shipped artifact's own calibrated threshold is
+    <b>0.9681</b>; every sweep to date ran at <b>0.9950</b> — the two are
+    different numbers and a figure is only comparable against another taken at
+    the same one.
+  </p>
+
+  <nav role="tablist">
+    <button role="tab" aria-selected="true"  data-tab="overview">Overview</button>
+    <button role="tab" aria-selected="false" data-tab="detection">Detection</button>
+    <button role="tab" aria-selected="false" data-tab="fl">Federated learning</button>
+    <button role="tab" aria-selected="false" data-tab="crypto">Cryptography</button>
+    <button role="tab" aria-selected="false" data-tab="fleet">Fleet &amp; map</button>
+    <button role="tab" aria-selected="false" data-tab="attacker">Attacker</button>
+    <button role="tab" aria-selected="false" data-tab="conseq">Consequences</button>
+  </nav>
+</header>
+
+<main>
+  <!-- ── 1 OVERVIEW ───────────────────────────────────────────────────── -->
+  <section id="tab-overview">
+    <div class="tiles" id="ov-tiles"></div>
+    <div class="grid" style="margin-top:14px">
+      <div class="card span8">
+        <h2>Verdicts over elapsed time</h2>
+        <p class="cap">Each point is an <code>analyse()</code> result at the moment it
+          completed — not a running total kept by this page.</p>
+        <div class="plot" id="ov-time"></div>
+      </div>
+      <div class="card span4">
+        <h2>Named subtypes on attacker traffic</h2>
+        <p class="cap">Counts from <code>verdict.named_subtypes_on_attackers</code>.
+          <code>unknown</code> is shown, never folded away.</p>
+        <div class="plot" id="ov-subtypes"></div>
+      </div>
+      <div class="card span6">
+        <h2>Messages received, per vehicle</h2>
+        <p class="cap">From <code>rx_profile</code>.</p>
+        <div class="plot" id="ov-vehicles"></div>
+      </div>
+      <div class="card span6">
+        <h2>Verdict tiers</h2>
+        <p class="cap">Tier A is every confident verdict; tier B is the H.47
+          consequence gate — three detections within its window.</p>
+        <div class="scroll"><table id="ov-table"></table></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ── 2 DETECTION ──────────────────────────────────────────────────── -->
+  <section id="tab-detection" hidden>
+    <div class="grid">
+      <div class="card span6">
+        <h2>Detection rate by class</h2>
+        <p class="cap">Denominator is the attacker's own campaign log.</p>
+        <div class="plot tall" id="de-rate"></div>
+        <p class="note-block"><b>Read with ±0.7 pp of ordering ambiguity.</b>
+          Log timestamps resolve to whole seconds, so campaign attribution
+          carries a bounded ambiguity — measured at 0.71 pp on detection rate
+          and 0.30 pp on naming (FINDINGS §30).</p>
+      </div>
+      <div class="card span6">
+        <h2>Naming: exact subtype against family</h2>
+        <p class="cap">Family confidence is the summed Stage 2 softmax over the
+          winner's family, so it is ≥ the subtype confidence by construction.</p>
+        <div class="plot tall" id="de-naming"></div>
+        <p class="note-block">The five-family grouping is <b>ours</b> (H.38) and is
+          never an FL-TP result.</p>
+      </div>
+      <div class="card span6">
+        <h2>Receive path, mean cost by stage</h2>
+        <div class="plot" id="de-stages"></div>
+      </div>
+      <div class="card span6">
+        <h2>Per-class detail</h2>
+        <p class="cap">Detection rate is <code>detected / (sent x receivers)</code>.
+          Redis broadcast delivers every BSM to every vehicle and each
+          classifies independently, so one sent message is as many chances to
+          detect as there are receivers — which is why detected can exceed
+          sent.</p>
+        <div class="scroll"><table id="de-table"></table></div>
+        <p class="note-block" id="de-s1note"></p>
+      </div>
+    </div>
+    <p class="note-block"><b>Runtime recall is not derivable</b> and is reported
+      nowhere on this page. A vehicle logs the verdicts it issues; it has no
+      denominator of attacker messages it received and failed to flag. Detection
+      <i>rate</i> is derivable and is what the chart above shows.</p>
+  </section>
+
+  <!-- ── 3 FEDERATED LEARNING ─────────────────────────────────────────── -->
+  <section id="tab-fl" hidden>
+    <div class="tiles" id="fl-tiles"></div>
+    <div class="grid" style="margin-top:14px">
+      <div class="card span8">
+        <h2>Round outcomes</h2>
+        <p class="cap">Valid, tied, degenerate and vacuous are four different
+          failures and are never rolled into one number.</p>
+        <div class="plot" id="fl-rounds"></div>
+      </div>
+      <div class="card span4">
+        <h2>Aggregation and the attack detector</h2>
+        <p class="cap">The last round's figures as the server logged them. The
+          detector NAMES poisoners; it does not resist them — Krum takes an
+          argmin, not a z-score, and its result is the table beside this one.
+          A blank rule means the log predates H.121 and does not say which was
+          in force.</p>
+        <table id="fl-agg"></table>
+      </div>
+      <div class="card span6">
+        <h2>Local training, per round</h2>
+        <p class="cap">What each client trains on before an update is sent.
+          <b>anchor</b> is the frozen ground-truth windows mixed in by H.117;
+          <b>classes</b> is how many the batch covered. A blank anchor means the
+          run predates the rehearsal fix — not that it injected nothing.</p>
+        <table id="fl-train"></table>
+      </div>
+      <div class="card span12">
+        <h2>Outcome breakdown</h2>
+        <p class="cap">The validity fraction is only shown beside this table.</p>
+        <div class="scroll"><table id="fl-table"></table></div>
+      </div>
+    </div>
+    <p class="note-block"><b>A tie is not a defeat and a degenerate round is not a
+      selection.</b> Krum's guarantee needs <i>f</i> &lt; (n−2)/2 and its client
+      floor is n &gt; f+2; below either, a round measures the configuration
+      rather than Byzantine robustness (H.73, H.77, H.82).</p>
+  </section>
+
+  <!-- ── 4 CRYPTOGRAPHY ───────────────────────────────────────────────── -->
+  <section id="tab-crypto" hidden>
+    <div class="tiles" id="cr-tiles"></div>
+    <div class="grid" style="margin-top:14px">
+      <div class="card span6">
+        <h2>Mode cycle</h2>
+        <p class="cap">Escalations and reverts must balance; an unbalanced cycle
+          means a vehicle is stuck in the escalated mode.</p>
+        <div class="plot" id="cr-cycle"></div>
+      </div>
+      <div class="card span6">
+        <h2>Mode right now, per vehicle</h2>
+        <p class="cap">The escalation counts above are cumulative; this is the
+          state each vehicle is in at the last transition it logged. A vehicle
+          that has never changed mode is absent rather than shown as normal —
+          it may not have started yet, and normal would be a claim.</p>
+        <table id="cr-modes"></table>
+      </div>
+      <div class="card span6">
+        <h2>Wire cost per message</h2>
+        <p class="cap">Benchmark medians on the run host: 1,982 B normal,
+          6,542 B secure — a 3.3× bandwidth ratio.</p>
+        <div class="plot" id="cr-wire"></div>
+      </div>
+    </div>
+    <p class="note-block"><b>Both modes are hybrid</b> — classical ECDH
+      <i>and</i> a lattice KEM through HKDF — so the classical tier is not a
+      fallback. Quote the escalation ratio with its definition: 52× on the send
+      path, 23× round trip, 3.3× bandwidth.</p>
+  </section>
+
+  <!-- ── ATTACKER ─────────────────────────────────────────────────────── -->
+  <!-- H.122. Not one attacker metric was surfaced anywhere before this, which
+       is why there was no tab to put them in. Everything here is a COUNT of a
+       logged event or the LAST value the log printed — nothing is derived, so
+       nothing on this tab can become a second definition of a metric. -->
+  <section id="tab-attacker" hidden>
+    <div class="tiles" id="at-tiles"></div>
+    <div class="grid" style="margin-top:14px">
+      <div class="card span12">
+        <h2>Per attacker — what it is replaying right now</h2>
+        <p class="cap">Campaigns cycle a pinned class list; the sender is a REAL
+          recorded vehicle drawn from the dataset, and the message count is that
+          campaign's length. Laps count trajectory restarts — a replayed sender
+          reaching the end of its trace and rewinding (H.55).
+          An attacker between campaigns reads <b>idle</b>, with the class it
+          just finished named as context: the campaign fields describe the last
+          campaign <i>started</i>, so during the 15&ndash;45&nbsp;s gap they are
+          history rather than a live claim.</p>
+        <table id="at-current"></table>
+      </div>
+      <div class="card span6">
+        <h2>FL poisoning magnitude</h2>
+        <p class="cap">The stealth axis is MAGNITUDE, not probability (H.75.4):
+          <code>w_out = w_global + s·(w_poisoned − w_global)</code>. Krum uses
+          unsquared L2, so a poisoner's score scales roughly linearly in s.
+          <b>noise L2</b> is the perturbation built; <b>sent delta L2</b> is what
+          actually left the container after scaling.</p>
+        <div class="plot" id="at-poison"></div>
+      </div>
+      <div class="card span6">
+        <h2>Poisoning activity</h2>
+        <p class="cap">Rounds in which each attacker submitted a poisoned update,
+          and the label-flipped synthetic windows generated for the last one.</p>
+        <table id="at-poison-tbl"></table>
+      </div>
+    </div>
+    <p class="note-block"><b>An attacker is not a compromised vehicle.</b> It
+      replays recorded attack traffic and poisons the FL channel; it runs no IDS.
+      Its verdict counts appear on the Detection tab as ground truth, never as
+      something it detected.</p>
+  </section>
+
+  <!-- ── 5 FLEET & MAP ────────────────────────────────────────────────── -->
+  <section id="tab-fleet" hidden>
+    <div class="grid">
+      <!-- H.145: the map takes the full width and sizes its own height from
+           the world it is drawing, so an equal-scale frame fills the panel
+           instead of leaving 85% of it empty. Everything else moves below it
+           and is reached by scrolling. -->
+      <div class="card span12">
+        <h2>Map</h2>
+        <p class="cap" id="map-cap">—</p>
+        <div id="map-root"></div>
+      </div>
+      <div class="card span6">
+        <h2>Per-vehicle health</h2>
+        <div class="scroll"><table id="fl-health"></table></div>
+      </div>
+      <div class="card span6">
+        <h2>Receive throughput and busy fraction</h2>
+        <p class="cap">Two measures of different scale, so two panels sharing an
+          axis of vehicles — never one plot with two scales.</p>
+        <div class="plot" id="fleet-tp"></div>
+        <div class="plot" id="fleet-busy"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ── 6 CONSEQUENCES ───────────────────────────────────────────────── -->
+  <section id="tab-conseq" hidden>
+    <div class="tiles" id="co-tiles"></div>
+    <div class="grid" style="margin-top:14px">
+      <div class="card span6">
+        <h2>Verdicts against consequences</h2>
+        <p class="cap">The H.47 gate is the distance between these two bars.</p>
+        <div class="plot" id="co-gate"></div>
+      </div>
+      <div class="card span6">
+        <h2>Before the gate fires</h2>
+        <p class="cap">A confident verdict does NOT blacklist. Three within 10 s
+          are required (H.47), so these are detections that were seen and
+          deliberately not acted on — the state between detection and
+          consequence, and the reason blacklist precision is not the verdict
+          precision.</p>
+        <table id="co-pregate"></table>
+      </div>
+      <div class="card span6">
+        <h2>Sybil <span id="sybil-mode" class="pill neutral">awaiting data</span></h2>
+        <p class="cap">Reported separately and <b>never summed into any
+          aggregate on this page</b>: the single-identity replay and the
+          multi-identity attacker are different experiments (H.46, H.79).</p>
+        <div id="co-sybil"></div>
+      </div>
+      <div class="card span12">
+        <h2>Blacklist events</h2>
+        <div class="scroll"><table id="co-table"></table></div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<script src="/vendor/echarts.min.js"></script>
+<script src="/map.js"></script>
+<script src="/app.js"></script>

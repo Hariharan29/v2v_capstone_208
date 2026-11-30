@@ -1,0 +1,65 @@
+{
+  "calibrated_threshold": 0.9680881389992032,
+  "train": {
+    "accuracy_calibrated": 0.965068477614516,
+    "precision_malicious_calibrated": 0.9993824828138482,
+    "recall_malicious_calibrated": 0.8190147614778116,
+    "f1_malicious_calibrated": 0.9002532404361729,
+    "roc_auc": 0.9964965144483894,
+    "confusion_matrix_calibrated": [
+      [
+        3630864,
+        438
+      ],
+      [
+        156642,
+        708854
+      ]
+    ],
+    "n": 4496798,
+    "malicious_rate": 0.1924693971132348
+  },
+  "validation": {
+    "accuracy_calibrated": 0.95826615500764,
+    "precision_malicious_calibrated": 0.9627950609364978,
+    "recall_malicious_calibrated": 0.8000007994691525,
+    "f1_malicious_calibrated": 0.8738809022355029,
+    "roc_auc": 0.9605462424832192,
+    "confusion_matrix_calibrated": [
+      [
+        3378806,
+        23201
+      ],
+      [
+        150099,
+        600399
+      ]
+    ],
+    "n": 4152505,
+    "malicious_rate": 0.18073379803275372
+  },
+  "test": {
+    "accuracy_calibrated": 0.9436868199421609,
+    "precision_malicious_calibrated": 0.9550916667615851,
+    "recall_malicious_calibrated": 0.7171872804472004,
+    "f1_malicious_calibrated": 0.8192169090041228,
+    "roc_auc": 0.9283331787279271,
+    "confusion_matrix_calibrated": [
+      [
+        3754320,
+        27599
+      ],
+      [
+        231461,
+        586964
+      ]
+    ],
+    "n": 4600344,
+    "malicious_rate": 0.1779051740478538
+  },
+  "_meta": {
+    "scenario": "highway_2_highway_7_urban_2_urban_7",
+    "elapsed_seconds": 4548.5199246406555,
+    "best_iteration": 2975
+  }
+}

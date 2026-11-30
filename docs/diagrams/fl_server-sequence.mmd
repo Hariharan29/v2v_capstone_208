@@ -1,0 +1,16 @@
+sequenceDiagram
+  actor User
+  participant analyse_round as analyse_round
+  participant _threshold as _threshold
+  participant make_fit_config as make_fit_config
+  participant get_proximal_mu as get_proximal_mu
+  participant _pairwise_and_scores as _pairwise_and_scores
+  participant flatten_weights as flatten_weights
+  analyse_round->>_threshold: direct call in indexed source
+  make_fit_config->>get_proximal_mu: direct call in indexed source
+  _pairwise_and_scores->>flatten_weights: direct call in indexed source
+  krum_select_with_scores->>_pairwise_and_scores: direct call in indexed source
+  krum_select->>krum_select_with_scores: direct call in indexed source
+  krum_scores->>_pairwise_and_scores: direct call in indexed source
+  load_initial_model->>_find_artifact: direct call in indexed source
+  main->>load_initial_model: direct call in indexed source

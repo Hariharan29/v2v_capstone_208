@@ -1,0 +1,417 @@
+{
+  "_meta": {
+    "measured_utc": "2026-08-16T15:48:11Z",
+    "host": "Harsha-3",
+    "platform": "Linux-6.18.33.2-microsoft-standard-WSL2-x86_64-with-glibc2.39",
+    "machine": "x86_64",
+    "processor": "x86_64",
+    "python": "3.12.3",
+    "libraries": {
+      "pqcrypto": "0.3.4",
+      "cryptography": "50.0.0",
+      "pynacl": "1.6.2"
+    },
+    "iterations": 200,
+    "warmup_per_op": 3,
+    "note": "FALCON signing is rejection-sampling based and genuinely variable; prefer the MEDIAN over a long run. Absolute times do not transfer between hosts \u2014 see FINDINGS 4.3."
+  },
+  "timings": {
+    "ML-KEM-768 keygen": {
+      "mean_ms": 0.03349791000573532,
+      "median_ms": 0.031069499982550042,
+      "stdev_ms": 0.014665262969724684,
+      "min_ms": 0.0297010001304443,
+      "n": 200
+    },
+    "ML-KEM-768 encapsulate": {
+      "mean_ms": 0.03418413497229267,
+      "median_ms": 0.03372950004632003,
+      "stdev_ms": 0.0016817700152084228,
+      "min_ms": 0.03344099968671799,
+      "n": 200
+    },
+    "ML-KEM-768 decapsulate": {
+      "mean_ms": 0.045455840001977776,
+      "median_ms": 0.042233500153088244,
+      "stdev_ms": 0.02690839806031891,
+      "min_ms": 0.041495000004942995,
+      "n": 200
+    },
+    "ML-KEM-1024 keygen": {
+      "mean_ms": 0.04899752000028457,
+      "median_ms": 0.04433599997355486,
+      "stdev_ms": 0.02766121080919401,
+      "min_ms": 0.04339199995229137,
+      "n": 200
+    },
+    "ML-KEM-1024 encapsulate": {
+      "mean_ms": 0.049536534997969284,
+      "median_ms": 0.04759950002153346,
+      "stdev_ms": 0.016686722338654994,
+      "min_ms": 0.04632800028048223,
+      "n": 200
+    },
+    "ML-KEM-1024 decapsulate": {
+      "mean_ms": 0.061335894981766614,
+      "median_ms": 0.058523000006971415,
+      "stdev_ms": 0.011796316747047246,
+      "min_ms": 0.054691000059392536,
+      "n": 200
+    },
+    "FALCON-512 keygen": {
+      "mean_ms": 9.073649554984513,
+      "median_ms": 8.232386999907249,
+      "stdev_ms": 2.7927275483320284,
+      "min_ms": 5.999673999667721,
+      "n": 200
+    },
+    "FALCON-512 sign": {
+      "mean_ms": 2.5776241350081364,
+      "median_ms": 2.5216770000042743,
+      "stdev_ms": 0.2048545606361409,
+      "min_ms": 2.4733229997764283,
+      "n": 200
+    },
+    "FALCON-512 verify": {
+      "mean_ms": 0.02475023999750192,
+      "median_ms": 0.024248000045190565,
+      "stdev_ms": 0.0022128962946831245,
+      "min_ms": 0.02397399975961889,
+      "n": 200
+    },
+    "FALCON-1024 keygen": {
+      "mean_ms": 26.480759790022148,
+      "median_ms": 23.111319500003447,
+      "stdev_ms": 9.562381043235712,
+      "min_ms": 16.587305000030028,
+      "n": 200
+    },
+    "FALCON-1024 sign": {
+      "mean_ms": 5.6489609599975665,
+      "median_ms": 5.509093000000576,
+      "stdev_ms": 0.38039827632607903,
+      "min_ms": 5.398927999976877,
+      "n": 200
+    },
+    "FALCON-1024 verify": {
+      "mean_ms": 0.04923989500639436,
+      "median_ms": 0.04913800012218417,
+      "stdev_ms": 0.0027122415047454115,
+      "min_ms": 0.04700699992099544,
+      "n": 200
+    },
+    "ECDSA P-256 keygen": {
+      "mean_ms": 0.007751300006475503,
+      "median_ms": 0.007654000000911765,
+      "stdev_ms": 0.0012081634878098528,
+      "min_ms": 0.007359999926848104,
+      "n": 200
+    },
+    "ECDSA P-256 sign": {
+      "mean_ms": 0.016464174987049773,
+      "median_ms": 0.0163610002346104,
+      "stdev_ms": 0.0010423241899525316,
+      "min_ms": 0.015780000012455275,
+      "n": 200
+    },
+    "ECDSA P-256 verify": {
+      "mean_ms": 0.047913335006342095,
+      "median_ms": 0.04302249976717576,
+      "stdev_ms": 0.030026139310693787,
+      "min_ms": 0.04125699979340425,
+      "n": 200
+    },
+    "ECDH P-256 keygen": {
+      "mean_ms": 0.007851285013202869,
+      "median_ms": 0.007740999990346609,
+      "stdev_ms": 0.0008163536001914349,
+      "min_ms": 0.0076110000009066425,
+      "n": 200
+    },
+    "ECDH P-256 exchange": {
+      "mean_ms": 0.03111510001190254,
+      "median_ms": 0.031007000188765232,
+      "stdev_ms": 0.0013331770073866083,
+      "min_ms": 0.029630999961227644,
+      "n": 200
+    },
+    "AES-256-GCM encrypt": {
+      "mean_ms": 0.00037933501289444393,
+      "median_ms": 0.00037149993659113534,
+      "stdev_ms": 3.908684718229384e-05,
+      "min_ms": 0.0003320001269457862,
+      "n": 200
+    },
+    "AES-256-GCM decrypt": {
+      "mean_ms": 0.000345059993378527,
+      "median_ms": 0.0003395000476302812,
+      "stdev_ms": 3.1912177684612245e-05,
+      "min_ms": 0.00031099989428184927,
+      "n": 200
+    },
+    "XChaCha20-Poly1305 encrypt": {
+      "mean_ms": 0.0019470449933578493,
+      "median_ms": 0.0019209999209124362,
+      "stdev_ms": 0.0001365263832713743,
+      "min_ms": 0.0017950001165445428,
+      "n": 200
+    },
+    "XChaCha20-Poly1305 decrypt": {
+      "mean_ms": 0.0019227749794481497,
+      "median_ms": 0.0018844998521672096,
+      "stdev_ms": 0.0001454203704311432,
+      "min_ms": 0.0017730003492033575,
+      "n": 200
+    },
+    "E2E normal sign_and_encrypt": {
+      "mean_ms": 0.11229748499999914,
+      "median_ms": 0.11001250004483154,
+      "stdev_ms": 0.0062460149402381706,
+      "min_ms": 0.1055310003721388,
+      "n": 200
+    },
+    "E2E normal verify_and_decrypt": {
+      "mean_ms": 0.15963924000743646,
+      "median_ms": 0.14670599989585753,
+      "stdev_ms": 0.031364751723229986,
+      "min_ms": 0.1402119996782858,
+      "n": 200
+    },
+    "E2E secure sign_and_encrypt": {
+      "mean_ms": 5.826551084996936,
+      "median_ms": 5.722151999862035,
+      "stdev_ms": 0.45937771848744324,
+      "min_ms": 5.551541999921028,
+      "n": 200
+    },
+    "E2E secure verify_and_decrypt": {
+      "mean_ms": 0.18523945998595082,
+      "median_ms": 0.16798749993540696,
+      "stdev_ms": 0.04124524195549139,
+      "min_ms": 0.15851600028327084,
+      "n": 200
+    }
+  },
+  "sizes": {
+    "ML-KEM-768 public key": 1184,
+    "ML-KEM-768 secret key": 2400,
+    "ML-KEM-768 ciphertext": 1088,
+    "ML-KEM-1024 public key": 1568,
+    "ML-KEM-1024 secret key": 3168,
+    "ML-KEM-1024 ciphertext": 1568,
+    "FALCON-512 public key": 897,
+    "FALCON-512 secret key": 1281,
+    "FALCON-512 signature": 658,
+    "FALCON-1024 public key": 1793,
+    "FALCON-1024 secret key": 2305,
+    "FALCON-1024 signature": 1266,
+    "ECDSA P-256 signature": 71,
+    "E2E normal wire payload": 1982,
+    "E2E secure wire payload": 6542
+  },
+  "end_to_end": {
+    "normal": {
+      "sign_and_encrypt": {
+        "mean_ms": 0.11229748499999914,
+        "median_ms": 0.11001250004483154,
+        "stdev_ms": 0.0062460149402381706,
+        "min_ms": 0.1055310003721388,
+        "n": 200
+      },
+      "verify_and_decrypt": {
+        "mean_ms": 0.15963924000743646,
+        "median_ms": 0.14670599989585753,
+        "stdev_ms": 0.031364751723229986,
+        "min_ms": 0.1402119996782858,
+        "n": 200
+      },
+      "wire_bytes": 1982
+    },
+    "secure": {
+      "sign_and_encrypt": {
+        "mean_ms": 5.826551084996936,
+        "median_ms": 5.722151999862035,
+        "stdev_ms": 0.45937771848744324,
+        "min_ms": 5.551541999921028,
+        "n": 200
+      },
+      "verify_and_decrypt": {
+        "mean_ms": 0.18523945998595082,
+        "median_ms": 0.16798749993540696,
+        "stdev_ms": 0.04124524195549139,
+        "min_ms": 0.15851600028327084,
+        "n": 200
+      },
+      "wire_bytes": 6542
+    }
+  },
+  "size_validation": {
+    "FALCON-512 public_key": {
+      "ours": 897,
+      "paper": 897
+    },
+    "FALCON-512 private_key": {
+      "ours": 1281,
+      "paper": 1281
+    },
+    "FALCON-512 signature": {
+      "ours": 658,
+      "paper": 666
+    },
+    "FALCON-1024 public_key": {
+      "ours": 1793,
+      "paper": 1793
+    },
+    "FALCON-1024 private_key": {
+      "ours": 2305,
+      "paper": 2305
+    },
+    "FALCON-1024 signature": {
+      "ours": 1266,
+      "paper": 1280
+    },
+    "ECDSA P-256 signature": {
+      "ours": 71,
+      "paper": 64
+    }
+  },
+  "feasibility": {
+    "FALCON-1024|2Hz|Raspberry Pi 2": {
+      "target": "Raspberry Pi 2",
+      "class": "application cores",
+      "sig_alg": "FALCON-1024",
+      "kem_alg": "Kyber1024",
+      "boot_keygen_ms": 694.45,
+      "send_per_msg_ms": 136.06,
+      "recv_per_msg_ms": 5.0,
+      "send_load": 0.27212000000000003,
+      "recv_load": 0.1,
+      "epoch_load": 0.006211,
+      "total_load": 0.37833100000000003,
+      "max_tx_hz": 7.349698662354843,
+      "feasible_at_rate": true,
+      "feasible_overall": true,
+      "boot_exceeds_epoch": false
+    },
+    "FALCON-1024|2Hz|Raspberry Pi 4": {
+      "target": "Raspberry Pi 4",
+      "class": "application cores",
+      "sig_alg": "FALCON-1024",
+      "kem_alg": "Kyber1024",
+      "boot_keygen_ms": 138.26,
+      "send_per_msg_ms": 30.07,
+      "recv_per_msg_ms": 0.6799999999999999,
+      "send_load": 0.06014,
+      "recv_load": 0.013599999999999998,
+      "epoch_load": 0.001374,
+      "total_load": 0.075114,
+      "max_tx_hz": 33.25573661456601,
+      "feasible_at_rate": true,
+      "feasible_overall": true,
+      "boot_exceeds_epoch": false
+    },
+    "FALCON-1024|2Hz|Aurix TC375 LK": {
+      "target": "Aurix TC375 LK",
+      "class": "automotive MCU",
+      "sig_alg": "FALCON-1024",
+      "kem_alg": "Kyber1024",
+      "boot_keygen_ms": 24087.47,
+      "send_per_msg_ms": 5242.33,
+      "recv_per_msg_ms": 171.05,
+      "send_load": 10.48466,
+      "recv_load": 3.421,
+      "epoch_load": 0.233848,
+      "total_load": 14.139508,
+      "max_tx_hz": 0.19075487426392462,
+      "feasible_at_rate": false,
+      "feasible_overall": false,
+      "boot_exceeds_epoch": true
+    },
+    "FALCON-1024|2Hz|Renesas R7F7015032": {
+      "target": "Renesas R7F7015032",
+      "class": "automotive MCU",
+      "sig_alg": "FALCON-1024",
+      "kem_alg": "Kyber1024",
+      "boot_keygen_ms": 27094.31,
+      "send_per_msg_ms": 7139.62,
+      "recv_per_msg_ms": 218.73000000000002,
+      "send_load": 14.27924,
+      "recv_load": 4.3746,
+      "epoch_load": 0.33243700000000004,
+      "total_load": 18.986276999999998,
+      "max_tx_hz": 0.1400634767676711,
+      "feasible_at_rate": false,
+      "feasible_overall": false,
+      "boot_exceeds_epoch": true
+    },
+    "FALCON-1024|10Hz|Raspberry Pi 2": {
+      "target": "Raspberry Pi 2",
+      "class": "application cores",
+      "sig_alg": "FALCON-1024",
+      "kem_alg": "Kyber1024",
+      "boot_keygen_ms": 694.45,
+      "send_per_msg_ms": 136.06,
+      "recv_per_msg_ms": 5.0,
+      "send_load": 1.3605999999999998,
+      "recv_load": 0.5,
+      "epoch_load": 0.006211,
+      "total_load": 1.8668109999999998,
+      "max_tx_hz": 7.349698662354843,
+      "feasible_at_rate": false,
+      "feasible_overall": false,
+      "boot_exceeds_epoch": false
+    },
+    "FALCON-1024|10Hz|Raspberry Pi 4": {
+      "target": "Raspberry Pi 4",
+      "class": "application cores",
+      "sig_alg": "FALCON-1024",
+      "kem_alg": "Kyber1024",
+      "boot_keygen_ms": 138.26,
+      "send_per_msg_ms": 30.07,
+      "recv_per_msg_ms": 0.6799999999999999,
+      "send_load": 0.30069999999999997,
+      "recv_load": 0.06799999999999999,
+      "epoch_load": 0.001374,
+      "total_load": 0.37007399999999996,
+      "max_tx_hz": 33.25573661456601,
+      "feasible_at_rate": true,
+      "feasible_overall": true,
+      "boot_exceeds_epoch": false
+    },
+    "FALCON-1024|10Hz|Aurix TC375 LK": {
+      "target": "Aurix TC375 LK",
+      "class": "automotive MCU",
+      "sig_alg": "FALCON-1024",
+      "kem_alg": "Kyber1024",
+      "boot_keygen_ms": 24087.47,
+      "send_per_msg_ms": 5242.33,
+      "recv_per_msg_ms": 171.05,
+      "send_load": 52.423300000000005,
+      "recv_load": 17.105,
+      "epoch_load": 0.233848,
+      "total_load": 69.762148,
+      "max_tx_hz": 0.19075487426392462,
+      "feasible_at_rate": false,
+      "feasible_overall": false,
+      "boot_exceeds_epoch": true
+    },
+    "FALCON-1024|10Hz|Renesas R7F7015032": {
+      "target": "Renesas R7F7015032",
+      "class": "automotive MCU",
+      "sig_alg": "FALCON-1024",
+      "kem_alg": "Kyber1024",
+      "boot_keygen_ms": 27094.31,
+      "send_per_msg_ms": 7139.62,
+      "recv_per_msg_ms": 218.73000000000002,
+      "send_load": 71.3962,
+      "recv_load": 21.873,
+      "epoch_load": 0.33243700000000004,
+      "total_load": 93.601637,
+      "max_tx_hz": 0.1400634767676711,
+      "feasible_at_rate": false,
+      "feasible_overall": false,
+      "boot_exceeds_epoch": true
+    }
+  },
+  "iterations": 200
+}

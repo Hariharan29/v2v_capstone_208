@@ -1,0 +1,16 @@
+sequenceDiagram
+  actor User
+  participant _stage2_lock as _stage2_lock
+  participant stage2_lock as stage2_lock
+  participant get_parameters as get_parameters
+  participant _state_dict_to_ndarrays as _state_dict_to_ndarrays
+  participant set_parameters as set_parameters
+  participant _ndarrays_to_state_dict as _ndarrays_to_state_dict
+  _stage2_lock->>stage2_lock: direct call in indexed source
+  get_parameters->>_state_dict_to_ndarrays: direct call in indexed source
+  set_parameters->>_ndarrays_to_state_dict: direct call in indexed source
+  set_parameters->>_stage2_lock: direct call in indexed source
+  fit->>set_parameters: direct call in indexed source
+  fit->>_stage2_lock: direct call in indexed source
+  fit->>_state_dict_to_ndarrays: direct call in indexed source
+  evaluate->>set_parameters: direct call in indexed source

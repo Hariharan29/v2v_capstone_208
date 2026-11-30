@@ -1,0 +1,16 @@
+sequenceDiagram
+  actor User
+  participant _download_task as _download_task
+  participant download_one as download_one
+  participant main as main
+  participant find_links_md as find_links_md
+  participant parse_links as parse_links
+  participant download_many as download_many
+  _download_task->>download_one: direct call in indexed source
+  main->>find_links_md: direct call in indexed source
+  main->>parse_links: direct call in indexed source
+  main->>download_many: direct call in indexed source
+  _extract_task->>extract_one_subset_zip: direct call in indexed source
+  main->>extract_many: direct call in indexed source
+  flatten_message->>to_int: direct call in indexed source
+  flatten_message->>to_num: direct call in indexed source

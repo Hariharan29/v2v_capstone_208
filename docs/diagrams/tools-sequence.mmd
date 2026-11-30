@@ -1,0 +1,14 @@
+sequenceDiagram
+  actor User
+  participant check_config_matches_measured as check_config_matches_measured
+  participant rec as rec
+  participant check_env_file_agrees as check_env_file_agrees
+  participant check_artifacts as check_artifacts
+  participant check_recorded_results as check_recorded_results
+  participant check_paper_values as check_paper_values
+  check_config_matches_measured->>rec: direct call in indexed source
+  check_env_file_agrees->>rec: direct call in indexed source
+  check_artifacts->>rec: direct call in indexed source
+  check_recorded_results->>rec: direct call in indexed source
+  check_paper_values->>rec: direct call in indexed source
+  check_known_traps->>rec: direct call in indexed source

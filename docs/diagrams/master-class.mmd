@@ -1,0 +1,10 @@
+flowchart LR
+  vehicles["vehicles"] --> Redis["Redis"]
+  attackers["attackers"] --> Redis["Redis"]
+  FL_server["FL server"] --> Redis["Redis"]
+  vehicles["vehicles"] --> FL_server["FL server"]
+  vehicles["vehicles"] --> VeReMi_replay["VeReMi replay"]
+  attackers["attackers"] --> VeReMi_replay["VeReMi replay"]
+  vehicles["vehicles"] --> model_artifacts["model artifacts"]
+  FL_server["FL server"] --> model_artifacts["model artifacts"]
+  benchmark["benchmark"] --> captured_logs["captured logs"]

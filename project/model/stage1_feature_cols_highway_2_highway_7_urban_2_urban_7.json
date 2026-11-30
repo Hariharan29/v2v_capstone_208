@@ -1,0 +1,33 @@
+{
+  "numeric": [
+    "sender_pos_x",
+    "sender_pos_y",
+    "sender_pos_z",
+    "sender_spd",
+    "sender_acl",
+    "sender_hed",
+    "sender_distance_to_road_edge",
+    "receiver_spd",
+    "receiver_acl",
+    "receiver_hed",
+    "dt_sender",
+    "pos_consistency_error",
+    "spd_consistency_error",
+    "heading_consistency_error",
+    "pos_delta_mag",
+    "sender_spd_roll_mean",
+    "sender_spd_roll_std",
+    "sender_acl_roll_mean",
+    "sender_acl_roll_std",
+    "sender_hed_roll_mean",
+    "sender_hed_roll_std",
+    "pos_delta_mag_roll_mean",
+    "pos_delta_mag_roll_std",
+    "dt_sender_roll_mean",
+    "dt_sender_roll_std"
+  ],
+  "categorical": [
+    "sender_drivers_profile",
+    "receiver_drivers_profile"
+  ]
+}

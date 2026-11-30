@@ -1,0 +1,281 @@
+{
+  "scenario": "all",
+  "split": "Test",
+  "rows_total": 500000,
+  "rows_usable": 444412,
+  "heading_convention": "auto",
+  "use_accel": true,
+  "benign": {
+    "range_rate_error": {
+      "n": 372162,
+      "median": 0.9784064401560247,
+      "p90": 3.325388993219927,
+      "p99": 8.729795226928314
+    },
+    "pos_consistency_error": {
+      "n": 372162,
+      "median": 1.079604742973892,
+      "p90": 3.217373761932531,
+      "p99": 8.178782988870003
+    }
+  },
+  "classes": {
+    "accelerationMultiplication": {
+      "n": 2823,
+      "range_rate_error": {
+        "median": 1.471961436722063,
+        "p90": 4.219443265320417,
+        "p99": 12.509450074283711,
+        "auc_vs_benign": 0.6097669857654175
+      },
+      "pos_consistency_error": {
+        "median": 1.686510655039494,
+        "p90": 4.175472591270602,
+        "p99": 14.966231605217553,
+        "auc_vs_benign": 0.6645611860438176
+      },
+      "better": "pos_consist",
+      "receiver_self_error_median": 1.1078514513597353
+    },
+    "constantPositionOffset": {
+      "n": 5963,
+      "range_rate_error": {
+        "median": 0.9773114396557306,
+        "p90": 3.1489800350096147,
+        "p99": 9.446432590214298,
+        "auc_vs_benign": 0.500406097325779
+      },
+      "pos_consistency_error": {
+        "median": 1.0645661763258805,
+        "p90": 2.8123192691122068,
+        "p99": 8.117754085970676,
+        "auc_vs_benign": 0.49713182779990694
+      },
+      "better": "~equal",
+      "receiver_self_error_median": 1.1012821392212337
+    },
+    "constantSpeedOffset": {
+      "n": 6176,
+      "range_rate_error": {
+        "median": 3.4156638453132446,
+        "p90": 6.8385838509187415,
+        "p99": 11.107990072099243,
+        "auc_vs_benign": 0.7981255835875752
+      },
+      "pos_consistency_error": {
+        "median": 4.523895520744453,
+        "p90": 7.107852289955802,
+        "p99": 11.174640973730975,
+        "auc_vs_benign": 0.8962268494599251
+      },
+      "better": "pos_consist",
+      "receiver_self_error_median": 1.0345547442021257
+    },
+    "dataReplay": {
+      "n": 5231,
+      "range_rate_error": {
+        "median": 15.246072449923753,
+        "p90": 108.01993655807895,
+        "p99": 270.77961959994735,
+        "auc_vs_benign": 0.8761315538499667
+      },
+      "pos_consistency_error": {
+        "median": 1.2785492194074415,
+        "p90": 136.29643150522705,
+        "p99": 429.98550765463295,
+        "auc_vs_benign": 0.588077465819854
+      },
+      "better": "range_rate",
+      "receiver_self_error_median": 23.15586223171542
+    },
+    "dosAttack": {
+      "n": 16436,
+      "range_rate_error": {
+        "median": 11.359417837985575,
+        "p90": 37.15195709882008,
+        "p99": 108.44349296463588,
+        "auc_vs_benign": 0.8428614811325469
+      },
+      "pos_consistency_error": {
+        "median": 12.437931013605802,
+        "p90": 47.64867258584177,
+        "p99": 55.46348255755697,
+        "auc_vs_benign": 0.8926230447648801
+      },
+      "better": "pos_consist",
+      "receiver_self_error_median": 12.37017661043108
+    },
+    "feignedBraking": {
+      "n": 2044,
+      "range_rate_error": {
+        "median": 1.7773921642063333,
+        "p90": 5.158075124475662,
+        "p99": 9.169336185340688,
+        "auc_vs_benign": 0.6497212844182464
+      },
+      "pos_consistency_error": {
+        "median": 1.9956721800381667,
+        "p90": 5.629786419943856,
+        "p99": 7.945842647160095,
+        "auc_vs_benign": 0.7273228627915556
+      },
+      "better": "pos_consist",
+      "receiver_self_error_median": 1.0761609652518136
+    },
+    "positionMirroring": {
+      "n": 5728,
+      "range_rate_error": {
+        "median": 1.0544537539313246,
+        "p90": 4.1049847862352555,
+        "p99": 9.632662869181239,
+        "auc_vs_benign": 0.5243832972254319
+      },
+      "pos_consistency_error": {
+        "median": 1.2872701754410707,
+        "p90": 5.488912872309302,
+        "p99": 11.778249302908614,
+        "auc_vs_benign": 0.5724227555630772
+      },
+      "better": "pos_consist",
+      "receiver_self_error_median": 1.0862279062690083
+    },
+    "randomPositionOffset": {
+      "n": 4867,
+      "range_rate_error": {
+        "median": 42.29991912583346,
+        "p90": 113.89516697930107,
+        "p99": 221.5376550280125,
+        "auc_vs_benign": 0.9774057044053207
+      },
+      "pos_consistency_error": {
+        "median": 91.22835385211012,
+        "p90": 137.4874540804854,
+        "p99": 166.15940925652617,
+        "auc_vs_benign": 0.9980502866900732
+      },
+      "better": "pos_consist",
+      "receiver_self_error_median": 3.9524650150419847
+    },
+    "randomSpeedOffset": {
+      "n": 5030,
+      "range_rate_error": {
+        "median": 5.666546956787126,
+        "p90": 33.498968063160916,
+        "p99": 193.51208501371877,
+        "auc_vs_benign": 0.8765403911460649
+      },
+      "pos_consistency_error": {
+        "median": 4.283531698127087,
+        "p90": 6.865457871350159,
+        "p99": 9.204436310561082,
+        "auc_vs_benign": 0.8874964939433001
+      },
+      "better": "~equal",
+      "receiver_self_error_median": 2.872199731783218
+    },
+    "reversedHeading": {
+      "n": 4849,
+      "range_rate_error": {
+        "median": 26.696590987982468,
+        "p90": 106.80538623676664,
+        "p99": 111.33181279169153,
+        "auc_vs_benign": 0.9833910982219396
+      },
+      "pos_consistency_error": {
+        "median": 29.975103569647537,
+        "p90": 109.62736878355516,
+        "p99": 110.87214182266545,
+        "auc_vs_benign": 0.9971906300749473
+      },
+      "better": "~equal",
+      "receiver_self_error_median": 1.1153263309099746
+    },
+    "suddenConstantSpeed": {
+      "n": 864,
+      "range_rate_error": {
+        "median": 6.19564807432263,
+        "p90": 23.331580214037274,
+        "p99": 54.38872678512701,
+        "auc_vs_benign": 0.8554612868833306
+      },
+      "pos_consistency_error": {
+        "median": 10.157744438085867,
+        "p90": 28.145924978108802,
+        "p99": 54.880361483839636,
+        "auc_vs_benign": 0.9281000152362959
+      },
+      "better": "pos_consist",
+      "receiver_self_error_median": 1.1123871749748306
+    },
+    "suddenStop": {
+      "n": 2386,
+      "range_rate_error": {
+        "median": 11.83549712669522,
+        "p90": 40.59368255428561,
+        "p99": 141.40682482338872,
+        "auc_vs_benign": 0.8985558797270563
+      },
+      "pos_consistency_error": {
+        "median": 0.0,
+        "p90": 0.0,
+        "p99": 20.297239946829677,
+        "auc_vs_benign": 0.04041353051539764
+      },
+      "better": "range_rate",
+      "receiver_self_error_median": 14.39233025177809
+    },
+    "timeDelayAttack": {
+      "n": 5033,
+      "range_rate_error": {
+        "median": 0.9639026588378604,
+        "p90": 3.2807499757825047,
+        "p99": 7.039446887973631,
+        "auc_vs_benign": 0.49499626058279805
+      },
+      "pos_consistency_error": {
+        "median": 1.0645382238464534,
+        "p90": 3.2443253579842284,
+        "p99": 7.446788494098291,
+        "auc_vs_benign": 0.49962808274060544
+      },
+      "better": "~equal",
+      "receiver_self_error_median": 1.0715718420307756
+    },
+    "zeroSpeedReport": {
+      "n": 4820,
+      "range_rate_error": {
+        "median": 12.58768450626976,
+        "p90": 36.81327824690009,
+        "p99": 55.51521959376608,
+        "auc_vs_benign": 0.9552648752815248
+      },
+      "pos_consistency_error": {
+        "median": 13.962085807594633,
+        "p90": 53.873606904563765,
+        "p99": 55.54726797269872,
+        "auc_vs_benign": 0.9917697332583113
+      },
+      "better": "pos_consist",
+      "receiver_self_error_median": 1.0623095361354489
+    }
+  },
+  "mean_auc": {
+    "range_rate_error": 0.7745008413966429,
+    "pos_consistency_error": 0.7272153403358533
+  },
+  "median_auc": {
+    "range_rate_error": 0.8491613840079387,
+    "pos_consistency_error": 0.8074096783674278
+  },
+  "wins": {
+    "range_rate_error": 2,
+    "pos_consistency_error": 8,
+    "tie": 4
+  },
+  "confounded_by_receiver_staleness": [
+    "dataReplay",
+    "suddenStop"
+  ],
+  "unique_contribution": {},
+  "gate": "marginal"
+}

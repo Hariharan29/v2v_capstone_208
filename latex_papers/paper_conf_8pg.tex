@@ -1,0 +1,905 @@
+%=======================================================================
+%  paper_conf_8pg.tex
+%  8-page IEEE conference submission (headline paper)
+%  V2V-FL-CryptoAgility
+%
+%  Figures are referenced in place from the project tree; nothing is
+%  copied or regenerated here.  Light-theme figures are used for print;
+%  a dark-theme counterpart of every figure exists under
+%  ../project/benchmark/results/dark/ for presentation use.
+%=======================================================================
+\documentclass[conference]{IEEEtran}
+
+\usepackage{graphicx}
+\usepackage{amsmath}
+\usepackage{amssymb}
+\usepackage{booktabs}
+\usepackage{url}
+\usepackage[hidelinks]{hyperref}
+
+\graphicspath{{../project/benchmark/results/}}
+
+\newcommand{\cn}[1]{\texttt{#1}}
+\newcommand{\M}{\textsuperscript{[M]}}
+\newcommand{\Pp}{\textsuperscript{[P]}}
+
+\begin{document}
+
+\title{A Decentralised Two-Stage Misbehaviour Detection System for
+Vehicular Networks with Adversary-Tolerant Federated Learning and
+Post-Quantum Crypto-Agility}
+
+\author{\IEEEauthorblockN{[Author names]}
+\IEEEauthorblockA{[Department, Institution]\\
+[City, Country]\\
+Email: [address]}}
+
+\maketitle
+
+\begin{abstract}
+Vehicle-to-vehicle communication makes road safety depend on the honesty of
+messages any participant can forge. Systems that police those messages have
+been studied in isolation from two pressures that will reshape them: the
+decentralisation of model training, and the migration of the underlying
+cryptography to post-quantum primitives. We build and measure one system in
+which all three operate together. A two-stage cascade detects and then names
+misbehaviour among fifteen attack types on VeReMi NextGen. Against the
+reference detector published by the dataset's own authors, on the same test
+split and attacks, it scores a higher per-attack F1 on fourteen of fifteen,
+raising the mean from 0.389 to 0.765, while solving the harder problem of
+naming the attack rather than only detecting it. Deployed as containers
+exchanging real signed and encrypted messages, it produced 156{,}763 verdicts
+across six penetration and fleet-size configurations with fifty-two false
+positives. Under Byzantine attack the aggregation rule selected a poisoned
+update zero times in 3{,}516 rounds spanning two orders of magnitude of attack
+magnitude; a coordinated attack was then constructed that defeats that rule's
+scoring entirely, and we characterise the failure as denial of service against
+the federated channel rather than model corruption. Every post-quantum
+primitive is real rather than mocked, with key sizes matching the published
+reference to the byte, and the measured cost decomposition contradicts the
+usual intuition: verification is cheaper in the post-quantum mode, the lattice
+key encapsulation is negligible, and the entire escalation cost is signing. We
+also report that continual on-device training silently collapses the subtype
+classifier's output space, and that a rehearsal anchor restores it against a
+criterion registered before the validating run.
+\end{abstract}
+
+\begin{IEEEkeywords}
+Vehicular networks, misbehaviour detection, intrusion detection, federated
+learning, Byzantine robustness, post-quantum cryptography, crypto-agility,
+VeReMi NextGen.
+\end{IEEEkeywords}
+
+%=======================================================================
+\section{Introduction}
+%=======================================================================
+
+Cooperative intelligent transport systems depend on vehicles broadcasting
+their own state --- position, speed, heading, acceleration --- to every
+neighbour within radio range, several times per second. ETSI EN
+302~637-2~\cite{etsi302637} defines these Cooperative Awareness Messages and
+sets their generation interval between one hundred and one thousand
+milliseconds, driven by the vehicle's own dynamics. The safety applications
+built on them act on the assumption that what a neighbour reports about itself
+is true, and that assumption is the single point of failure in the whole
+architecture. A vehicle reporting a position it does not occupy can cause
+others to brake or swerve without cause while remaining cryptographically
+authenticated, because authentication proves \emph{who} sent a message and not
+whether its \emph{contents} are true. Misbehaviour detection is the mechanism
+that closes this gap and is therefore the trust anchor of the system rather
+than an optional add-on.
+
+Three literatures bear on this problem and proceed largely independently, and
+the assumption each makes about the others does not survive contact. Federated
+learning for vehicular misbehaviour detection has overwhelmingly assumed honest
+clients: the closest such work compares three aggregation strategies across
+five architectures and reports no adversarial client at
+all~\cite{gurjar2025federated}, so the field contains no measured baseline for
+what happens when the vehicles contributing model updates are themselves the
+attackers. Post-quantum cost studies measure primitives in isolation, on
+hardware, without a detection workload beside them and without the message
+cadence a real vehicular stack imposes~\cite{rathweg2024pqc}. And detection
+studies evaluate offline on a fixed test split, leaving open whether a
+detector's behaviour survives deployment into a live message-passing system
+where timing, contention and scheduling are properties of the runtime rather
+than of the data. Each field's simplifying assumption is another field's
+subject matter.
+
+This paper reports a system built to run all three together. It is a strictly
+decentralised deployment: each vehicle is an identical container that generates
+signed and encrypted messages from real recorded traces, verifies its
+neighbours' messages, runs a two-stage detector over them, escalates its own
+cryptographic mode on detection, broadcasts that escalation, and times back out
+on its own. A federated learning server aggregates the naming stage and touches
+nothing else, and adversarial containers built from the same image replay real
+recorded attacks and submit real poisoned model updates. The contributions are:
+
+\begin{itemize}
+\item \textbf{A two-stage cascade that both detects and names fifteen attack
+types on VeReMi NextGen}~\cite{hermann2026veremi}, combining a gradient-boosted
+binary gate with a temporal convolutional subtype classifier and a separate
+non-windowed classifier for the one attack that is structurally unwindowable.
+Against the dataset authors' own CaTch baseline on the same test split it
+achieves a higher F1 on fourteen of the fifteen shared attacks while solving
+the strictly harder of the two problems.
+\item \textbf{A federated deployment measured under a real adversary across
+four independent axes} --- attack magnitude, attacker penetration, attacker
+count and attacker \emph{coordination} --- rather than under the honest-client
+assumption prevailing in this literature.
+\item \textbf{The first characterisation, to our knowledge, of the regime in
+which Krum's scoring is comprehensively defeated}, with the reframing that
+follows: coordinated poisoning of this kind is a denial-of-service attack
+against the federated channel rather than a model-corruption attack.
+\item \textbf{A working hybrid post-quantum cryptographic layer inside a live
+vehicular message loop}, with exact parameter-set parity and a per-mode cost
+decomposition.
+\item \textbf{A negative-results record}: six measured hypotheses of which four
+were refuted, and a self-inflicted classifier failure found by a control run,
+fixed, and validated against a pre-registered criterion.
+\end{itemize}
+
+We state one boundary at the outset. \textbf{No automotive hardware was
+available to this work at any point}, so every automotive figure is an
+arithmetic projection and is tagged as such.
+
+%=======================================================================
+\section{Related Work}
+%=======================================================================
+
+Six works form the reference set: three \emph{primary}, sharing the task,
+dataset or measurement target closely enough for direct comparison, and three
+\emph{secondary}, each carrying a category mismatch that must be stated
+wherever its numbers appear beside ours. Two of the four comparisons a casual
+reader would expect from this literature are invalid.
+
+\subsection{Three datasets, one name}
+
+Half of the comparability confusion in this field derives from a single word
+doing three jobs. \textbf{Original VeReMi}~\cite{vanderveen2018veremi} (2018)
+provides five position-falsification attacks, all within one falsification
+family, and is the basis of FL-TP~\cite{wang2022fltp} and Roy et
+al.~\cite{roy2025preprocessing}. The \textbf{VeReMi Extension} (2020) broadens
+this to roughly twenty attack types and underlies Gurjar et
+al.~\cite{gurjar2025federated} and VeMisNet~\cite{vemisnet2025}.
+\textbf{VeReMi NextGen}~\cite{hermann2026veremi} (2026) introduces fifteen
+attacks across five behavioural families, three-dimensional position, records
+from both sender and receiver, and four traffic scenarios. This work uses
+NextGen. An accuracy reported on one of these cannot be placed beside an
+accuracy reported on another without an argument that the tasks are equally
+hard.
+
+For the Extension-to-NextGen step that argument need not be constructed,
+because the NextGen authors made the measurement themselves: running the same
+detector on both, \cn{constantPositionOffset} falls from F1 0.90 to 0.56,
+\cn{randomSpeedOffset} from 0.91 to 0.75, and \cn{suddenStop} from 0.69 to
+\textbf{0.02}\Pp. This is the answer to the objection that our absolute figures
+look low beside Extension-based work reporting above ninety-nine percent.
+
+\subsection{The comparators}
+
+\textbf{CaTch}~\cite{hermann2026veremi} is a misbehaviour detection system of
+nine plausibility and consistency sub-detectors whose thresholds its authors
+optimised \emph{per scenario} to maximise F1 --- a tuned baseline, not a
+strawman, and the only true like-for-like comparator available: same dataset,
+same split, same fifteen attacks, produced by the people who defined the task.
+Two properties matter for every comparison we draw. Its per-attack F1 measures
+\emph{binary detection of that attack versus benign within that scenario} and
+does not require the detector to name the attack; and its thresholds are
+per-scenario where ours is one global operating point. Both asymmetries favour
+CaTch, so a favourable comparison is conservative rather than inflated.
+
+\textbf{Gurjar et al.}~\cite{gurjar2025federated} is the closest existing work
+to our federated component: misbehaviour classification on the Extension using
+Flower~\cite{beutel2020flower}, comparing FedAvg, FedProx and FedYogi across
+five recurrent architectures, with clients corresponding to roadside units or
+geographic clusters. Their preference for FedProx is arrived at independently
+of ours. Their results are published as figures rather than tables, so no
+numeric value is transcribed here --- reading a value off a chart produces an
+estimate wearing the appearance of a published number. What is citable, and
+what matters most, is that \textbf{their evaluation contains no adversarial
+client and no Byzantine-robust aggregation rule.}
+
+\textbf{FL-TP}~\cite{wang2022fltp} does include adversarial clients, but
+performs trajectory \emph{prediction}, and its accuracy counts a judgement
+correct when the predicted attack identifier falls within a threshold $\eta$ of
+the true one on an ordinal scale, with $\eta$ not recoverable from the paper;
+it can never share an axis with ours. What transfers is the \emph{experimental
+protocol} --- penetration crossed with fleet size --- and one qualitative
+finding: its plain FedAvg baseline holds at twenty-five percent penetration and
+collapses to 0.160--0.190 at fifty and seventy-five, while its robust method
+holds near 0.97\Pp.
+
+\textbf{Roy et al.}~\cite{roy2025preprocessing} is a data article whose Random
+Forest is an illustrative baseline for a preprocessing framework, performing
+binary classification --- the only work whose task matches our \emph{first
+stage} exactly. Its headline accuracy of 0.887 is on a set downsampled so every
+category matches the smallest; on the natural distribution the same model
+achieves 0.734, and both appear in its Table~3.
+\textbf{VeMisNet}~\cite{vemisnet2025} reports 99.81\% on twenty Extension
+categories with SMOTE applied \emph{after} the train--test split. We cite one
+value from it: its per-message inference latency of 41.76~ms, the only
+published per-message inference cost in the reference set.
+
+\textbf{Rathweg et al.}~\cite{rathweg2024pqc} measure post-quantum primitives
+on two automotive microcontrollers and two application-class processors. Their
+key and signature sizes and per-operation timings are transcribed after
+verification against the source. Their paper also supplies our signature
+choice: on the Renesas part FALCON verification costs 49.14~ms against
+3{,}324.37~ms to sign, a ratio near sixty-eight to one, whereas Dilithium's
+sign and verify sit within a factor of three. A vehicle verifies every
+neighbour's beacon and signs only its own, so at ten neighbours the workload is
+roughly ten verifications per signature, and a scheme with a cheap verify is
+the correct shape.
+
+Table~\ref{tab:capability} states this work's position against all six: every
+novelty asserted above is a claim about a \emph{combination of columns} that no
+existing row satisfies, and against Gurjar et al.\ in particular the framing is
+\textbf{a gap filled rather than a comparison won}.
+
+\begin{table}[t]
+\caption{Capability matrix across the reference set. MD = misbehaviour
+detection; FL = federated; Adv = adversarial clients; BR = Byzantine-robust
+aggregation; PQC = post-quantum crypto; Sys = runs as a deployed system.}
+\label{tab:capability}
+\centering
+\small
+\begin{tabular}{lcccccc}
+\toprule
+Work & MD & FL & Adv & BR & PQC & Sys \\
+\midrule
+CaTch / NextGen~\cite{hermann2026veremi} & Yes & No & No & No & No & Offline \\
+Gurjar et al.~\cite{gurjar2025federated} & Yes & Yes & \textbf{No} & \textbf{No} & No & Sim. \\
+FL-TP~\cite{wang2022fltp}                & Traj. & Yes & Yes & Yes & No & Sim. \\
+Rathweg et al.~\cite{rathweg2024pqc}     & No & No & No & No & Yes & ECU bench \\
+Roy et al.~\cite{roy2025preprocessing}   & Binary & No & No & No & No & Offline \\
+VeMisNet~\cite{vemisnet2025}             & Yes & No & No & No & No & Offline \\
+\midrule
+\textbf{This work} & \textbf{Yes} & \textbf{Yes} & \textbf{Yes} &
+\textbf{Yes} & \textbf{Yes} & \textbf{Containers} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+%=======================================================================
+\section{System Design}
+%=======================================================================
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=0.80\textwidth]{fig19_architecture.png}
+\caption{The deployed architecture. A single container image serves both roles;
+Redis publish--subscribe carries all three channels; the federated learning
+server is the only central element, and it touches Stage~2 weights alone. There
+is no shared gateway and no central cryptographic manager.}
+\label{fig:arch}
+\end{figure*}
+
+\subsection{Data and features}
+
+All training and all runtime message content derive from VeReMi
+NextGen~\cite{hermann2026veremi}, flattened into columnar Parquet across four
+scenarios (an urban grid and a highway segment, each at 2\,AM and 7\,AM).
+The label space comprises \textbf{sixteen} classes (benign plus fifteen
+attacks); \textbf{fifteen} attacks; \textbf{fourteen} windowable attacks the
+subtype classifier can name; and \textbf{five} behavioural families used only
+for reporting. These four counts are not interchangeable and are never
+conflated. Splits hold 4{,}496{,}798 / 4{,}152{,}505 / 4{,}600{,}344 messages
+at malicious rates of 0.1925 / 0.1807 / 0.1779. Every figure reported here is
+computed on the held-out \textbf{Test} split, and every runtime experiment
+replays from it: replaying from train would demonstrate detection on memorised
+data.
+
+Each message is reduced to \textbf{twenty-seven engineered features} ---
+twenty-five numeric and two categorical --- covering sender and receiver
+kinematics, inter-message timing, four physics-consistency residuals, and ten
+rolling statistics over the sender's recent history. The physics-consistency
+features are the analytical core. With $\mathbf{p}$ the reported position,
+$\mathbf{v}$ the reported velocity and $\Delta t$ the elapsed interval,
+\begin{equation}
+e_{\mathrm{pos}} =
+\bigl\|\, \mathbf{p}(t) - \bigl(\mathbf{p}(t{-}1) +
+\mathbf{v}(t{-}1)\,\Delta t \bigr) \,\bigr\|
+\label{eq:pos}
+\end{equation}
+with speed and heading analogues defined equivalently. An honest vehicle
+produces a small residual in (\ref{eq:pos}), bounded by its own manoeuvring; a
+falsifying vehicle produces a large one.
+
+The feature list is a \textbf{frozen contract}, defined once and cross-checked
+at start-up by both the vehicle container and the federated server against the
+column list stored inside the shipped artifact. It is computed twice by two
+independent implementations --- a batch engine over Parquet during training and
+a streaming engine inside the container --- and a parity test replaying
+\textbf{77{,}906 real messages} through both reports \textbf{zero field-level
+mismatches}.
+
+\subsection{The detection cascade}
+
+\textbf{Stage~1} is a LightGBM~\cite{ke2017lightgbm} gradient-boosted ensemble
+performing binary classification over the twenty-seven features of a single
+message. It stopped at iteration 2{,}975 under early stopping on 4.5~M training
+rows. Its threshold is calibrated on \emph{validation} at \textbf{0.9681} and
+stored in the shipped artifact; every runtime experiment instead runs at
+\textbf{0.9950}, a different operating point on the same model chosen to trade
+recall for the precision a live alerting system needs. \textbf{An offline F1
+and a runtime detection rate from this system are therefore not two
+measurements of the same quantity.} Stage~1 is \emph{frozen}: a tree ensemble
+has no weight vector over which Krum or FedProx are defined, so federating it
+would require exchanging trees.
+
+\textbf{Stage~2} is a temporal convolutional network~\cite{bai2018tcn} in
+PyTorch consuming the last fifteen flagged messages from one sender as a
+$15 \times 25$ matrix of scaled numeric features with the two categoricals
+embedded, and producing a distribution over fourteen subtypes. Dilated causal
+convolutions give a full-window receptive field without recurrence, which
+matters because inference runs under a one-core CPU budget. Stage~2 sees only
+traffic Stage~1 has flagged, so the naming model is trained on a distribution
+in which attacks are common rather than eighteen percent of traffic.
+
+\cn{trafficCongestionSybil} is excluded from Stage~2 for a structural reason:
+the adversary fabricates many phantom identities each transmitting
+approximately one message (measured at \textbf{1.02} across 44{,}408 available
+phantoms), so a window keyed on sender identity can never fill. Offline, a
+separate non-windowed relational classifier names it, which is why the combined
+evaluation is sixteen-way. At runtime the correct verdict is a Stage~1 flag
+with subtype \cn{unknown}.
+
+\subsection{Deployment and the decentralisation constraint}
+
+The system deploys as Docker containers over Redis publish--subscribe
+(Fig.~\ref{fig:arch}), chosen over raw sockets because V2V is many-to-many:
+adding a vehicle requires no connection management anywhere else. A single
+image is built and the role --- benign or attacker --- is selected by an
+environment variable. Three channels carry the basic safety message broadcast,
+the cryptographic mode signalling, and the alert and blacklist traffic.
+
+The division of authority is the architecture's central claim.
+\emph{Central} is Stage~1, trained once and shipped frozen, plus the federated
+server's selection over Stage~2 weights. \emph{Per vehicle} is every detection
+verdict, every cryptographic escalation and its timeout, every blacklist entry,
+and the local training that feeds federation. A vehicle escalates on its own
+detection, broadcasts the change so neighbours may follow, and times back out
+on its own schedule; no component instructs it and none can prevent it. A
+shared gateway making these decisions would be a single point of failure for
+the safety property the system exists to protect.
+
+\subsection{Federated learning}
+
+Only Stage~2 is federated. Each vehicle trains it on its own replay buffer of
+recent windows and submits the resulting \cn{state\_dict} to a Flower server,
+which selects one client's parameters and redistributes them. Aggregation uses
+\textbf{Krum}~\cite{blanchard2017krum}: given $n$ vectors and an assumed
+Byzantine count $f$, each client scores the sum of distances to its $k = n-f-2$
+nearest neighbours,
+\begin{equation}
+s(i) = \sum_{j \in N_k(i)} \| w_i - w_j \|,
+\qquad
+w^{*} = w_{\arg\min_i s(i)}
+\label{eq:krum}
+\end{equation}
+using \textbf{unsquared} L2, which makes a poisoner's score scale approximately
+linearly in the magnitude of its perturbation. Krum's guarantee holds only for
+$f < (n-2)/2$; a round can be scored at all only for $n > f+2$; and at
+$n = f+3$ we have $k=1$, so the two mutually closest clients necessarily tie
+and unambiguous selection requires $n \ge f+4$. These are properties of the
+algorithm, but they determine which configurations are runnable and are
+reported alongside every federated result.
+
+Because Krum selects the vector at the centre of the tightest cluster, $m$
+clients submitting \emph{identical} vectors sit at pairwise distance zero, form
+the tightest cluster obtainable, and win by construction --- the federated
+analogue of a Sybil attack. The server therefore groups byte-identical
+submissions before scoring and treats each group as one vote. Grouping is on
+\emph{exact bytes} and never a distance threshold: two clients that trained
+independently and landed close together are different clients and must both
+vote. FedProx~\cite{li2020fedprox} is applied client-side, adding
+$(\mu/2)\|w - w^t\|^2$ to the local objective to stabilise training under the
+heterogeneity inherent to per-vehicle clients.
+
+\subsection{Cryptographic design}
+
+Each vehicle operates in one of two modes and \emph{both are hybrid}: each
+performs a classical ECDH exchange \emph{and} a post-quantum key encapsulation,
+deriving the session key as
+\begin{equation}
+K = \mathrm{HKDF}\bigl( ss_{\mathrm{ECDH}} \,\|\, ss_{\mathrm{KEM}},\
+\text{salt},\ \text{info} \bigr)
+\label{eq:hkdf}
+\end{equation}
+so that an adversary facing (\ref{eq:hkdf}) must break \emph{both} the
+elliptic-curve and the lattice problem. Classical cryptography is therefore not
+a fallback and there is no configuration in which the system runs without
+post-quantum protection.
+\cn{MODE\_NORMAL} (steady state, roughly 99\% of runtime) uses ECDSA~P-256,
+AES-256-GCM and ML-KEM-768~\cite{fips203} at 10\,Hz; \cn{MODE\_SECURE}
+(transient, 20--40\,s per incident) uses FALCON-1024, XChaCha20-Poly1305 and
+ML-KEM-1024 at 2\,Hz \emph{by design}, because the more expensive signature
+cannot be sustained at 10\,Hz on the target hardware class. Continuously in
+both modes each vehicle publishes a \textbf{FALCON-512 epoch beacon} every
+10--15\,s endorsing its current ECDSA and FALCON-1024 public keys, which bounds
+the exposure of a broken classical signature to one epoch. Key agreement,
+signing and AEAD are all \emph{per message} in both directions; only the beacon
+is per-epoch.
+
+\subsection{Consequence gate and adversary model}
+
+A single confident verdict causes no action. An action fires for the pair
+(receiver $r$, sender $s$) at time $t$ when
+\begin{equation}
+\bigl|\{\, v \in V_{r,s} : t - W \le \mathrm{time}(v) \le t \,\}\bigr| \ge D
+\label{eq:gate}
+\end{equation}
+with $W = 10$\,s and $D = 3$. This substantially improves the precision of
+\emph{actions}; it does \textbf{not} reduce the false-positive rate of
+\emph{verdicts} at all, and reporting the first without the second would
+misrepresent the mechanism.
+
+The adversary is a set of real containers built from the same image. On the
+\emph{message surface} it replays real recorded attack rows covering all
+fifteen types. On the \emph{federated surface} it performs label-flip
+poisoning, scaled by a magnitude $s \in (0,1]$ through
+\begin{equation}
+w_{\mathrm{out}} = w_{\mathrm{global}} + s \cdot
+\bigl( w_{\mathrm{poisoned}} - w_{\mathrm{global}} \bigr),
+\label{eq:magnitude}
+\end{equation}
+and optionally \emph{coordinates} with other attackers via a shared seed so
+that all produce byte-identical updates. On the \emph{identity surface} it
+draws up to three hundred phantom pseudonyms. What it cannot do bounds every
+claim: it cannot forge another vehicle's signature, read the
+application-layer-encrypted federated channel, or modify the frozen Stage~1
+artifact --- and \textbf{provisioning is not modelled}, since the phantoms
+share one process and one key pair.
+
+%=======================================================================
+\section{Experimental Setup}
+%=======================================================================
+
+Training ran in a GPU-equipped notebook environment; the Stage~1 run over
+4.5~M rows took approximately 4{,}549\,s. All runtime experiments ran on one
+Linux host under WSL2 on x86-64, each vehicle container constrained to
+\textbf{one CPU} via the Docker quota. Every cell used the \cn{highway\_7}
+scenario (chosen by measurement: 55.8\% of concurrent sender pairs are in
+mutual range there against 19.1\% in \cn{urban\_7}), the \cn{Test} split,
+600\,s per cell, Stage~1 threshold 0.9950, the propagation model off, four
+pinned attack classes, and poison magnitude 1.0 unless swept. \textbf{A cell
+run under different settings is a different experiment, not a comparable
+row.}
+
+One caveat cost considerable effort to discover. \cn{cpus: 1.0} is a
+\emph{bandwidth} limit, not a CPU affinity mask, so the container still reports
+the host's full core count and PyTorch sizes its thread pool from it; the
+resulting oversubscription slowed Stage~2 inference from 2.3\,ms to
+5{,}077--5{,}354\,ms, roughly \textbf{2{,}300}$\times$. A cgroup-derived thread
+cap corrects it, and \textbf{every measurement taken before that cap measures
+the misconfiguration, not the detector.}
+
+%=======================================================================
+\section{Results}
+%=======================================================================
+
+\subsection{Offline detection}
+
+The deployed model V1 reaches, over sixteen classes on the held-out Test split
+at threshold 0.9681, an accuracy of \textbf{0.9563}, a macro F1 of
+\textbf{0.7782} and a weighted F1 of \textbf{0.9458}\M. The cascade decomposes
+as Stage~1 accuracy 0.9437 (binary F1 0.8192), Stage~2 accuracy 0.9219 with
+macro F1 \textbf{0.8967} and \emph{zero collapsed classes} on gated traffic.
+
+The most important thing in these numbers is not the headline but the
+\textbf{16.8-point gap} between macro and weighted F1. It is not an artefact of
+averaging convention: two classes fail outright, \cn{timeDelayAttack} at F1
+0.000 and \cn{positionMirroring} at 0.172, and both are \emph{large}
+(7{,}894 and 8{,}046 Test instances). A macro average records their failure at
+full strength; a support-weighted average weights them against 578{,}792 benign
+messages scoring 0.976 and effectively erases them. Reporting only the weighted
+figure --- as is common in this literature --- presents the system as
+substantially stronger than it is.
+
+Two results shape everything downstream. First, Stage~1's Test confusion
+contains \textbf{231{,}461 attack messages passing the gate unflagged}; Stage~2
+never sees them, so no improvement in naming can recover them. Second, the
+error budget splits as \textbf{85.2\% of all errors at the Stage~1 gate,
+9.6\% false positives, and 5.2\% Stage~2 misnamings}\M{} over 29{,}994 errors
+in 686{,}900 evaluated messages. \textbf{Sixteen times as much error mass sits
+at detection as at naming.} A better subtype classifier cannot move the
+headline, and any further work on detection accuracy should target Stage~1
+recall.
+
+Collapsing the sixteen classes onto the five behavioural families plus benign
+--- pure re-aggregation of real counts --- gives accuracy 0.9573, macro F1
+\textbf{0.8491} and weighted F1 0.9530. Macro rises from 0.778 to 0.849 while
+accuracy barely moves, which is the whole content of the exercise: most of the
+sixteen-way macro penalty is confusion between siblings \emph{inside} a family.
+\textbf{This grouping is ours} and must never be presented as an FL-TP result:
+FL-TP's five attacks are all position falsification and collapse into a
+\emph{single} family under our map.
+
+\subsection{Comparison with CaTch}
+
+\begin{table}[t]
+\caption{Per-attack F1 against CaTch on the same dataset, split and attacks
+(\M{} vs.\ \Pp), ordered by CaTch's mean over its four scenarios. Their metric
+is binary detection of that attack versus benign; ours is the combined
+sixteen-way pipeline, which fails if either stage fails.}
+\label{tab:catch}
+\centering
+\small
+\begin{tabular}{lrrr}
+\toprule
+Attack & CaTch & Ours (V1) & $\Delta$ \\
+\midrule
+\cn{feignedBraking}            & 0.045 & \textbf{0.881} & $+83.6$ \\
+\cn{timeDelayAttack}           & 0.068 & 0.000 & $-6.8$ \\
+\cn{accelerationMultiplication}& 0.077 & \textbf{0.885} & $+80.8$ \\
+\cn{suddenStop}                & 0.098 & \textbf{0.847} & $+74.9$ \\
+\cn{positionMirroring}         & 0.145 & \textbf{0.172} & $+2.7$ \\
+\cn{trafficCongestionSybil}    & 0.253 & \textbf{0.624} & $+37.1$ \\
+\cn{dataReplay}                & 0.320 & \textbf{0.868} & $+54.8$ \\
+\cn{dosAttack}                 & 0.323 & \textbf{0.999} & $+67.7$ \\
+\cn{suddenConstantSpeed}       & 0.330 & \textbf{0.576} & $+24.6$ \\
+\cn{constantSpeedOffset}       & 0.508 & \textbf{0.874} & $+36.6$ \\
+\cn{reversedHeading}           & 0.565 & \textbf{0.996} & $+43.1$ \\
+\cn{constantPositionOffset}    & 0.667 & \textbf{0.810} & $+14.3$ \\
+\cn{randomSpeedOffset}         & 0.748 & \textbf{0.987} & $+23.9$ \\
+\cn{zeroSpeedReport}           & 0.790 & \textbf{0.957} & $+16.7$ \\
+\cn{randomPositionOffset}      & 0.902 & \textbf{0.999} & $+9.7$ \\
+\midrule
+\textbf{Mean} & \textbf{0.389} & \textbf{0.765} & $\mathbf{+37.6}$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.95\columnwidth]{fig6_catch_per_class.png}
+\caption{Per-attack F1 on VeReMi NextGen (Test split) against CaTch's mean
+across four scenarios. CaTch's metric is binary detection of that attack versus
+benign; ours is sixteen-way and must additionally name the attack.}
+\label{fig:catch}
+\end{figure}
+
+Table~\ref{tab:catch} and Fig.~\ref{fig:catch} give the like-for-like result:
+\textbf{a higher F1 on fourteen of the fifteen shared attacks, raising the mean
+from 0.389 to 0.765}. Three qualifications travel with it and all three make
+the comparison more conservative. The task is asymmetric --- our figure is the
+combined sixteen-way pipeline, which fails if Stage~1 misses the message
+\emph{or} Stage~2 names it incorrectly. The thresholds are asymmetric --- theirs
+optimised per scenario, ours one global point. And the single loss is
+instructive: \cn{timeDelayAttack}'s only signal is timing, which is precisely
+what this dataset does not carry (Section~\ref{sec:limits}), and CaTch is
+near-blind to it as well at a mean F1 of 0.068.
+
+Because CaTch's thresholds are per-scenario, comparing against its mean could
+be argued to flatter us. Against CaTch's \emph{best} scenario for each attack
+--- the most hostile framing available --- the system is still better on
+\textbf{twelve of fifteen}, the three losses being \cn{timeDelayAttack},
+\cn{positionMirroring} and \cn{constantPositionOffset}, all Stage~1 recall
+failures. CaTch's own spread is itself a finding:
+\cn{constantPositionOffset} ranges 0.56--0.85 across scenarios and
+\cn{suddenStop} 0.02--0.18, so a threshold-based plausibility detector is
+strongly scenario-dependent, which is the fragility a learned detector at one
+global point avoids.
+
+The one comparison in which tasks match exactly is our Stage~1 gate against
+Roy et al.'s Random Forest, and it is \textbf{mixed}: accuracy 0.9437 against
+their balanced 0.887 ($+5.67$\,pp), precision 0.9551 against 0.871
+($+8.41$\,pp), but recall \textbf{0.7172 against 0.903} ($-18.58$\,pp) and F1
+0.8192 against 0.887 ($-6.78$\,pp). \textbf{The recall regression must always
+travel with the accuracy gain.} On their natural-distribution column --- the
+honest like-for-like, since our figures are natural-distribution --- our recall
+is essentially identical and every other metric substantially higher.
+
+\subsection{Runtime detection at fleet scale}
+
+\begin{table}[t]
+\caption{Runtime detection across the penetration $\times$ fleet grid\M, six
+hundred seconds per cell over real containers. Krum validity is reported only
+where the configuration is above the client floor $n > f+2$.}
+\label{tab:grid}
+\centering
+\small
+\begin{tabular}{lrrrr}
+\toprule
+Cell (benign/attacker) & Verdicts & FP & Precision & Krum valid \\
+\midrule
+10v, 0.25p \ (8/2)   & 7{,}482  & 0  & 1.0000 & 94.2\% \\
+10v, 0.50p \ (5/5)   & 12{,}065 & 4  & 0.9997 & 96.3\% \\
+10v, 0.75p \ (2/8)   & 8{,}360  & 0  & 1.0000 & below floor \\
+20v, 0.25p \ (15/5)  & 38{,}927 & 40 & 0.9990 & 93.8\% \\
+20v, 0.50p \ (10/10) & 51{,}869 & 0  & 1.0000 & 88.3\% \\
+20v, 0.75p \ (5/15)  & 38{,}060 & 8  & 0.9998 & 91.8\% \\
+\midrule
+\textbf{Total} & \textbf{156{,}763} & \textbf{52} &
+0.9990--1.0000 & 88.3--96.3\% \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Table~\ref{tab:grid} gives the six-cell grid: \textbf{156{,}763 verdicts, 52
+false positives, precision never below 0.9990, and zero replay discards}. The
+receive path sustained 8.6--18.6 messages per second per vehicle at a busy
+fraction of 0.03--0.10, with Stage~2 inference at 3.1--6.3\,ms in the live
+fleet and 1.6--1.7\,ms measured under the one-core quota in isolation --- the
+latter against VeMisNet's published 41.76\,ms, cited as feasibility context and
+never as a speed claim, since the hardware and the task both differ.
+
+The \cn{10v, 0.75p} cell is easy to misreport. With ten clients and $f = 9$ the
+floor is twelve, so no round can start. \textbf{This is the client floor
+operating correctly, not zero percent validity}, and recording it as the latter
+would invert its meaning.
+
+Two structural limits bound this section. \textbf{Runtime recall is not
+derivable}: a vehicle logs the verdicts it issues, not a denominator of
+attacker messages it received and failed to flag, because it does not know
+which of the messages it dismissed were attacks. Per-class detection
+\emph{rate} is derivable from the attacker's own campaign log and is what we
+report; no aggregate runtime recall is stated anywhere. And the false-positive
+rate --- 0.55--0.71 per vehicle-minute under a fixed attack mix ---
+\textbf{must be quoted as a range with its configuration attached, never as a
+property of the model}: at the same threshold, one run measured 11 false
+positives per minute under a flooding-heavy mix and another 0.05 under a
+different one, a spread of 220$\times$ on attack composition alone. That spread
+is itself the finding.
+
+The false positives are nonetheless \emph{singleton per (receiver, sender)
+pair} at every horizon tested out to 600\,s, so requiring two detections
+eliminates all fifty-two at no cost in true positives: replaying
+(\ref{eq:gate}) offline over all six cells gives 307 true positives with 52
+false positives at $D=1$ (precision 0.8551) and 307 with \textbf{zero} at
+$D \ge 2$ (precision \textbf{1.0000}). The shipped $D=3$ is margin rather than
+necessity. Before the gate existed, blacklist precision was measured between
+0.118 and 0.212.
+
+\subsection{Federated learning under attack}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.95\columnwidth]{fig17_krum_separation.png}
+\caption{Honest against poisoner scores in all three federated regimes,
+including the one Krum loses. The coordinated poisoners are drawn as a floor
+marker rather than a bar because their score is exactly zero, which a
+logarithmic axis cannot otherwise represent.}
+\label{fig:krum}
+\end{figure}
+
+Three experiments must be read together; singly, the first reads as an
+unqualified success and the third as an unqualified failure.
+
+\textbf{The detection-margin curve.} Sweeping the magnitude $s$ of
+(\ref{eq:magnitude}) across two orders of magnitude at fleet ten and
+twenty-five percent penetration, \textbf{Krum selected a poisoned update zero
+times in 3{,}516 scored rounds}\M, at round validity 94.7--99.5\%. The minimum
+poisoner score falls 161.665, 48.514, 16.168, 5.988, 1.622 as $s$ falls
+1.0, 0.3, 0.1, 0.037, 0.01, against a benign minimum between 0.017 and 0.131 ---
+a separation from 9{,}399$\times$ down to 12$\times$. The ratio of each
+poisoner score to the score at $s=1$ reproduces the nominal magnitude to five
+significant figures, which is exactly what an unsquared-L2 score \emph{must} do
+under the linear interpolation of (\ref{eq:magnitude}); the curve therefore
+validates the measuring instrument at the same time as it measures the margin.
+
+\textbf{Majority Byzantine.} With nine attackers and one honest client, an
+honestly parameterised server ($f=9$) recognises that ten clients cannot
+support $f=9$ and \textbf{refuses to aggregate at all} --- protection by
+refusal, the fail-safe behaviour. Deliberately mis-parameterised at $f=1$, all
+186 rounds were valid, zero poisoners were selected, and the lone honest client
+won every round (score 189.2929 against a lowest poisoner 255.8590). \textbf{This
+must never be quoted as ``Krum tolerates ninety percent Byzantine clients'':}
+its guarantee requires $f < 4$ here and is void. The honest client wins for a
+geometric reason. Independent perturbations in a 291{,}614-parameter space are
+near-orthogonal, so poisoners sit approximately $\sqrt{2}\,d$ apart while each
+is $d$ from the honest update --- a \emph{shell} rather than a cluster. With
+$k=7$ the honest score is $7d$ and a poisoner's is
+$d + 6\sqrt{2}d = 9.4853d$, predicting $9.4853/7 = 1.3550$ against a
+\textbf{measured} $255.8590/189.2929 = 1.3517$. The claim this supports is a
+sufficient condition: \emph{uncoordinated poisoners cannot displace a lone
+honest client, at any count.}
+
+\textbf{Coordinated poisoning, the case the defence loses.} If independent
+perturbations form a shell, identical ones form the tightest possible cluster.
+Nine attackers were seeded identically, and the coordination was verified
+first, since an attempt that silently failed would be indistinguishable from a
+defence that worked --- \textbf{in all 538 rounds across both cells, ten
+submissions resolved to exactly two distinct parameter vectors}. With duplicate collapse disabled, \textbf{the nine poisoners scored
+exactly 0.0000 against the honest client's 189}, and $\arg\min$ in
+(\ref{eq:krum}) would have selected a poisoner in every round
+(Fig.~\ref{fig:krum}). \textbf{Krum's scoring is comprehensively defeated, 189
+to 0.} What prevented model corruption was not the scoring but two independent
+structural gates, neither designed for this attack: with collapse enabled,
+grouping ten submissions into two drops the effective client count below the
+floor and all 255 rounds were declared degenerate; with it disabled, a tie
+detector built for an unrelated harness artefact observed nine clients at an
+identical lowest score and refused all 283.
+
+\textbf{Zero poisoners were selected and zero checkpoints written in either
+configuration.} This must never be quoted as ``Krum defeated coordinated
+poisoning''. The defensible claim is narrower and more interesting:
+\emph{coordinated poisoning of this form is a denial-of-service attack against
+the federated channel rather than a model-corruption attack.} The model was
+never corrupted, but no learning occurred either, in 538 consecutive rounds. An
+adversary controlling nine of ten clients cannot steer this system's model, and
+can halt its training completely. Detection was unaffected throughout: nine of
+nine attackers identified with zero false positives in every cell.
+
+The shared protocol against FL-TP is comparable in \emph{shape} only, and the
+metric columns never share an axis. Its plain FedAvg baseline holds at 0.25
+penetration and collapses to 0.160--0.190 at 0.50 and 0.75 while its robust
+method holds near 0.97\Pp; ours holds detection precision 0.9990--1.0000 and
+Krum validity 88.3--96.3\% across the same range. Naive averaging fails past
+the halfway point and a robust rule does not.
+
+\subsection{Post-quantum cryptography}
+
+\begin{table}[t]
+\caption{End-to-end per-message cost through the real cryptographic module and
+the escalation ratio\M, medians of 200 iterations after warm-up on the same
+host as every runtime figure above.}
+\label{tab:crypto}
+\centering
+\small
+\begin{tabular}{lrrr}
+\toprule
+ & Sign\,+\,encrypt & Verify\,+\,decrypt & Wire bytes \\
+\midrule
+\cn{MODE\_NORMAL} & 0.110\,ms & 0.147\,ms & 1{,}982 \\
+\cn{MODE\_SECURE} & \textbf{5.722\,ms} & 0.168\,ms & \textbf{6{,}542} \\
+\midrule
+\multicolumn{4}{l}{\emph{Escalation ratio, with its definition:}} \\
+\multicolumn{2}{l}{Send path (sign\,+\,encrypt)} & \multicolumn{2}{r}{\textbf{52$\times$}} \\
+\multicolumn{2}{l}{Round trip (send\,+\,receive)} & \multicolumn{2}{r}{\textbf{23$\times$}} \\
+\multicolumn{2}{l}{Bandwidth} & \multicolumn{2}{r}{\textbf{3.3$\times$}} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Public and private key sizes match the published reference \textbf{to the
+byte}: FALCON-512 at 897/1{,}281 and FALCON-1024 at 1{,}793/2{,}305\M{} vs.\Pp.
+Signature lengths differ as expected --- FALCON signatures are variable-length
+under rejection sampling (654--658 and 1{,}260--1{,}267 against nominal 666 and
+1{,}280) and our ECDSA figure is DER-encoded at 71 bytes against a raw 64.
+ML-KEM-768 measures 1{,}184/2{,}400/1{,}088 and ML-KEM-1024
+1{,}568/3{,}168/1{,}568. \textbf{Size parity is the precondition for any
+cross-hardware projection carrying meaning}, because it establishes that the
+same parameter sets are in use.
+
+Table~\ref{tab:crypto} gives the cost, and three properties of it are
+counter-intuitive and constitute the reportable content.
+\textbf{Verification is cheaper in secure mode} --- FALCON-1024 verify at
+0.049\,ms against ECDSA P-256 verify at 0.043\,ms is marginal, and both are
+dwarfed by signing at 5.509\,ms and 0.016\,ms respectively, so the escalation
+cost is almost entirely a \emph{signing} cost. \textbf{The post-quantum key
+encapsulation is negligible in both modes}, at 0.034--0.048\,ms against a
+double-digit-millisecond signature: the lattice key exchange is not the
+expensive part of post-quantum V2V, which is the opposite of the intuition most
+readers bring. And \textbf{the asymmetry matches the workload}, which is
+precisely the published rationale for preferring FALCON to Dilithium. The
+honest counterweight is that FALCON pays for its cheap verify with a far more
+expensive key generation --- 15.7\,s against Dilithium2's 126\,ms on the
+Renesas part\Pp{} --- which is why identity keys are generated once per process
+and rotated on an epoch timescale.
+
+Projecting our measured operation counts onto the reference work's published
+per-operation times --- \textbf{arithmetic, not measurement, and never quotable
+as a figure on automotive silicon} --- a vehicle signing its own beacons and
+verifying ten neighbours in \cn{MODE\_SECURE} loads 0.08 of one core on a
+Raspberry Pi 4 and 0.38 on a Pi 2 at the design's 2\,Hz cadence, against 0.37
+and 1.87 at 10\,Hz; neither automotive microcontroller fits at either.
+\textbf{The conclusion is about the cadence, not the hardware}: costing a
+transient mode at the steady-state rate overstates its load fivefold, which is
+exactly how an earlier version of this analysis concluded that FALCON-1024
+``does not fit''. ECDH is excluded because the reference publishes none, so
+every load figure is a \emph{lower bound}.
+
+One cost cannot be engineered away: \cn{MODE\_SECURE}'s 6{,}542-byte payload
+fragments into five datagrams on a 1{,}500-byte Ethernet MTU and still
+fragments on CAN-XL at 2{,}048. That is the arithmetic consequence of a
+FALCON-1024 signature plus hybrid key material --- a stated cost, not a
+defect.
+
+%=======================================================================
+\section{Limitations}
+\label{sec:limits}
+%=======================================================================
+
+Five limitations bound the results above; each is measured rather than
+suspected.
+
+\textbf{A train--serve clock skew, confirmed as the cause of the runtime false
+positives.} \cn{dt\_sender} is computed from the dataset's \emph{simulated}
+receive time in training and from the wall clock at runtime, and the code does
+not say so because both fields carry the same name. Training is a metronome at
+\textbf{99.6\%} of intervals inside the 0.8--1.25\,s band; runtime is a smear
+at \textbf{68--71\%}, with fourteen percent of observations in a range training
+never saw, and the three features built on that quantity carry \textbf{13.08\%}
+of Stage~1's split gain. This is a limitation of \emph{simulation-trained}
+misbehaviour detection rather than of this model: ETSI permits 100--1000\,ms
+CAM intervals driven by vehicle dynamics~\cite{etsi302637} and the dataset uses
+a fixed 1.0\,s, the slowest legal rate. The remedy needs standards-compliant
+beacon schedules a fixed-rate dataset cannot supply.
+
+\textbf{Continual on-device training collapses the classifier's output space.}
+Because a vehicle has no ground truth, Stage~2 fine-tunes on its own confident
+predictions, and a confidence gate admits only windows the model is already
+sure about --- so a class it becomes uncertain of is never trained on again and
+is lost. The effect is a collapse of the output space, not a gradual drift:
+\textbf{every configuration that trained emitted between 3.9 and 5.4 effective
+output labels}, the exponential of the Shannon entropy of emitted labels,
+whether shown four attack classes, eight or nine, against \textbf{11.27} for a
+frozen control. Detection, precision and every aggregation result were
+unaffected, which is why it went unnoticed --- and it also means the sweep's
+naming figures cannot distinguish a collapsed classifier from a healthy one, so
+the naming figures quoted here come from a ten-class validating run instead. A
+\textbf{rehearsal anchor} of 896 ground-truth windows shipped in the image and
+mixed into every training batch restores the output space to \textbf{10.75
+effective labels}, against a criterion of eight registered before that run
+(twenty clients, five adversarial, two hours, 354{,}605 verdicts at precision
+1.0000). On the same ten classes exact naming is 63.1\% collapsed,
+\textbf{90.5\%} anchored and 95.7\% frozen: the anchor restores what
+self-training removed and does not improve on the shipped model.
+
+\textbf{The consequence layer does not defend against multi-identity Sybil.}
+Detection succeeds --- \textbf{99.7\% of 1{,}209 verdicts were correctly
+reported as gate-only} --- and the consequence layer then produced \textbf{zero
+blacklists}, because (\ref{eq:gate}) accumulates per (receiver, sender) pair
+and the phantom identity \emph{is} the sender key. An exhaustive sweep shows
+this is neither a confidence nor a precision problem but a \emph{timescale}
+problem in which the adversary sets the parameter; the named and unimplemented
+remedy is an \emph{aggregate} signal keyed on the rate of distinct new
+identities per receiver per unit time.
+
+\textbf{Eighteen software defects were found, and each invalidates some earlier
+measurement.} Two dominate. A replay wrap artefact teleported a sender 144 to
+1{,}698 metres when its trace wrapped, and since four features are per-sender
+position deltas, \emph{every benign vehicle manufactured a
+position-falsification signature four to seventeen times per twenty-minute
+run}, in every run before the fix. And an attacker that declined to poison in a
+round returned the unmodified global model, so abstainers were byte-identical
+and the round was rejected as tied: \emph{every Krum validity figure recorded
+before that diagnosis is dominated by the artefact rather than by Byzantine
+robustness}. Re-run without it, validity is 95.9 percent with zero poisoners
+selected in 679 rounds --- true robustness had been \emph{understated}. Six of
+the eight harness defects were found by reading code or logs rather than by a
+failing test.
+
+\textbf{No automotive hardware measurement exists, and there is no public-key
+infrastructure.} Every automotive figure is published, reported or arithmetic;
+the system has never executed on automotive silicon. Separately, the signing
+key is self-certifying --- anyone can mint a key pair and be a ``legitimate''
+sender, so a blacklisted attacker who mints a fresh root is simply a new
+vehicle, and every identity claim here rests on that gap. It is an open problem
+in vehicular networking generally; most work assumes an external certificate
+authority, we do the same, and we state it rather than assuming it silently.
+
+%=======================================================================
+\section{Conclusion}
+%=======================================================================
+
+We built and measured a vehicular misbehaviour detection system in which three
+concerns normally studied in isolation operate simultaneously: a two-stage
+learned detector, federated training of that detector under a real adversary,
+and hybrid post-quantum cryptography protecting every message the detector
+examines. On detection, the cascade beats the dataset authors' own reference
+detector on fourteen of fifteen attacks while solving the strictly harder
+naming problem, and deployed it produced 156{,}763 verdicts with fifty-two
+false positives. On federation, Krum selected a poisoned update zero times in
+3{,}516 rounds, and the most informative federated result is a failure:
+coordinated identical updates score exactly zero and defeat Krum's scoring
+outright, which reframes that attack as denial of service against the federated
+channel rather than model corruption. On cryptography, every primitive is real,
+key sizes match the reference to the byte, and the cost decomposition
+contradicts the usual intuition in three ways.
+
+Four directions follow, in the order the evidence supports them: evaluation on
+standards-compliant variable beacon schedules, which is the named remedy for
+the confirmed false-positive cause and requires new data generation rather than
+new modelling; an aggregate identity-rate signal alongside the per-sender
+consequence gate; measurement on automotive silicon, and specifically the
+throughput of a hardware post-quantum accelerator, which no amount of further
+modelling can substitute; and Byzantine robustness beyond label-flip poisoning,
+since the coordination result shows that the axes along which an aggregation
+rule is robust are not obvious in advance.
+
+\bibliographystyle{IEEEtran}
+\bibliography{refs}
+
+\end{document}

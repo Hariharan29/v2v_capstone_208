@@ -1,0 +1,16 @@
+sequenceDiagram
+  actor User
+  participant segments as segments
+  participant start as start
+  participant telemetry as telemetry
+  participant _last as _last
+  participant _a as _a
+  participant line_times as line_times
+  segments->>start: direct call in indexed source
+  telemetry->>_last: direct call in indexed source
+  telemetry->>_a: direct call in indexed source
+  telemetry->>start: direct call in indexed source
+  line_times->>_frac: direct call in indexed source
+  chronological->>line_times: direct call in indexed source
+  analyse->>chronological: direct call in indexed source
+  analyse->>telemetry: direct call in indexed source

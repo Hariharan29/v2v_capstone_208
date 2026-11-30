@@ -1,0 +1,15 @@
+# FL Server requirements
+# Lighter than the vehicle — no redis, no generators
+
+# BUILD_PLAN.md Part D / Decision D1 (Phase 11): the federated model is the
+# Stage 2 PyTorch TCN, not a Keras model — tensorflow-cpu dropped.
+--extra-index-url https://download.pytorch.org/whl/cpu
+torch
+numpy>=1.24.0,<2.0.0
+flwr>=1.9.0
+scikit-learn==1.6.1
+joblib>=1.3.2
+
+# ── Phase 8b: FL-channel application-layer encryption (common/fl_crypto.py) ──
+cryptography>=44.0.2   # ECDH P-256 + AES-256-GCM + HKDF
+pqcrypto==0.3.4         # ML-KEM-768 (Kyber-768) + FALCON-512

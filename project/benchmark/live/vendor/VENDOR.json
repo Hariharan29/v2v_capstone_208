@@ -1,0 +1,10 @@
+{
+ "echarts.min.js": {
+  "url": "https://cdn.jsdelivr.net/npm/echarts@5.5.1/dist/echarts.min.js",
+  "bytes": 1030855,
+  "sha256": "e84270bd0cd5bdf60fefc26d00c2a391cb2e81f4d26a7a9ee16185a54773a3cf"
+ },
+ "_note": "Vendored, not linked. DASHBOARD_SPEC \u00a711: no CDN \u2014 the fleet machine may be offline, and a dashboard that needs the internet to render a local run is not a dashboard.",
+ "_licence": "Apache-2.0 \u2014 Apache ECharts, The Apache Software Foundation",
+ "_version": "5.5.1"
+}

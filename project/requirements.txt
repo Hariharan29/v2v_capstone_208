@@ -1,0 +1,70 @@
+# requirements.txt — THE one install for a machine that runs this project
+# =============================================================================
+#     python3 -m venv .venv && source .venv/bin/activate
+#     pip install -r requirements.txt
+#
+# Covers everything: running the stack outside Docker, the 49-file test suite,
+# the benchmark and analysis tooling, the live dashboard, and the dataset
+# fetcher. If a command in this repo fails with ModuleNotFoundError, this file
+# is the fix — and the omission is a defect in this file, not in the command.
+#
+# WHY IT INCLUDES RATHER THAN LISTS. Five requirements files already existed,
+# one per service, and three of them pin the crypto stack. Copying those pins
+# here would create a SIXTH declaration of pqcrypto==0.3.4 — this project's
+# single most expensive failure shape ("the setting exists in two places and
+# the wrong one silently wins", twelve recorded instances). `-r` includes them
+# by reference instead, so every pin still has exactly one definition and
+# tests/test_phase47_host_env.py keeps checking the host against the images.
+#
+# Paths in an included file resolve relative to THAT file, so these work from
+# any working directory.
+#
+# WHAT WENT WRONG WITHOUT IT. benchmark/requirements.txt deliberately excludes
+# torch, lightgbm and flwr as "container concerns". That is true of the
+# containers and false of the TEST SUITE, which imports all three on the host,
+# plus yaml, pypdf and psutil that no file declared anywhere. A fresh machine
+# installed the documented file and the suite died on `import yaml` before its
+# first check — the same one-consumer-has-it, the-other-does-not shape the
+# benchmark file's own header describes.
+
+# ── the four services (crypto pins, torch, flwr, lightgbm, redis, arrow) ─────
+-r vehicle/requirements.txt
+-r attacker/requirements.txt
+-r fl_server/requirements.txt
+
+# ── host tooling: analysis, figures, the live dashboard ──────────────────────
+# Also the authority on the crypto pins for the HOST; test_phase47 reads this
+# file specifically and asserts it equals all three image files.
+-r benchmark/requirements.txt
+
+# ── the dataset fetcher ──────────────────────────────────────────────────────
+-r veremi_nextgen/requirements.txt
+
+# ── declared NOWHERE before (2026-08-19) ─────────────────────────────────────
+# Each of these is imported by code in this repo and was in no requirements
+# file. They are listed with the consumer that needs them so a future reader
+# can tell whether removing one is safe.
+
+# docker-compose.yml is parsed as data by the three tests that check the
+# registry, compose and the Python call site agree on a default. This is the
+# import that failed on the run machine.
+#   tests/test_phase31_channel_and_perf.py
+#   tests/test_phase35_runtime_config.py
+#   tests/test_phase37_container_env.py
+#   benchmark/preflight_sweep.py
+PyYAML>=6.0
+
+# Reads the reference papers to check transcribed values against the PDFs,
+# rather than trusting a number typed into paper_reference.py.
+#   tests/test_phase42_paper_transcription.py
+pypdf>=4.0
+
+# Host CPU/memory probing while assembling the training notebook.
+#   build_notebook.py
+psutil>=5.9
+
+# NOT INSTALLED HERE, ON PURPOSE:
+#   jupyter / nbformat — training runs on Kaggle, not on this machine.
+#   liboqs-python      — see vehicle/requirements.txt: its wheel needs a cmake
+#                        build this environment lacks. pqcrypto ships the same
+#                        PQClean primitives prebuilt.

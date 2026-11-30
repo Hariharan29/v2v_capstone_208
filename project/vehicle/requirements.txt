@@ -1,0 +1,42 @@
+# Vehicle container Python dependencies
+# BUILD_PLAN.md Part D / Phase 10: tensorflow-cpu dropped — the IDS is now
+# a two-stage GBT (LightGBM, Stage 1, frozen/read-only) + TCN (PyTorch,
+# Stage 2, federated) cascade, not a single Keras model. torch is CPU-only
+# here too (same rationale tensorflow-cpu had: smaller image, sufficient
+# for inference + local FL training on simulated vehicle hardware).
+
+--extra-index-url https://download.pytorch.org/whl/cpu
+torch
+lightgbm>=4.0.0
+numpy>=1.24.0,<2.0.0
+pandas>=2.0.0
+# Required by common/replay_source.py, which vehicle.py reaches via
+# generator.py — the container crashes on startup without it.
+pyarrow>=14.0.0
+scikit-learn==1.6.1
+joblib>=1.3.2
+redis>=5.0.0
+redis[asyncio]>=5.0.0
+
+# Flower FL framework — Member B's client.py also uses this
+flwr>=1.9.0
+
+# ── Crypto-agility (BUILD_PLAN.md Phase 8) ──────────────────────────────────
+# liboqs-python is what CLAUDE.md originally specified for Kyber/FALCON, but
+# its PyPI wheel only ships Python bindings — importing it triggers a
+# first-run clone-and-build of the liboqs C library via cmake, and no
+# cmake/build toolchain was available in the dev environment this was
+# implemented in. pqcrypto ships PREBUILT wheels of the same PQClean
+# reference implementations (ML-KEM-768 = Kyber-768's FIPS 203 name;
+# FALCON-512 unchanged) with no compilation step — still real, unmocked
+# NIST PQC. See vehicle/crypto_switch.py's module docstring for the full
+# rationale; swap back to liboqs-python if this ever runs somewhere with a
+# working build toolchain.
+cryptography>=44.0.2   # ECDSA/ECDH P-256 + AES-256-GCM + HKDF (MODE_NORMAL)
+# Pinned to exactly 0.3.4, not >=0.4.0: 0.4.0 has NO manylinux wheel for
+# cp311 (the Docker base image's Python) as of this writing — pip would
+# either fail outright or need a C build toolchain the Dockerfiles don't
+# install. 0.3.4 has a confirmed manylinux_2_17_x86_64 cp311 wheel with the
+# identical ml_kem_768/falcon_512 module API. Verify again before bumping.
+pqcrypto==0.3.4         # ML-KEM-768 (Kyber-768) + FALCON-512 (MODE_SECURE)
+PyNaCl>=1.6.2           # XChaCha20-Poly1305 (MODE_SECURE)

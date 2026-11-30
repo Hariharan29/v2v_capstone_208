@@ -1,0 +1,16 @@
+sequenceDiagram
+  actor User
+  participant main as main
+  participant start as start
+  participant _network_attack_loop as _network_attack_loop
+  participant _fl_poisoning_loop as _fl_poisoning_loop
+  participant _start_new_campaign as _start_new_campaign
+  participant start_campaign as start_campaign
+  main->>start: direct call in indexed source
+  start->>_network_attack_loop: direct call in indexed source
+  start->>_fl_poisoning_loop: direct call in indexed source
+  _start_new_campaign->>start_campaign: direct call in indexed source
+  _network_attack_loop->>_start_new_campaign: direct call in indexed source
+  _network_attack_loop->>generate: direct call in indexed source
+  _network_attack_loop->>_start_idle: direct call in indexed source
+  get_parameters->>_state_dict_to_ndarrays: direct call in indexed source

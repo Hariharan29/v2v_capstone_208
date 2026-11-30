@@ -1,0 +1,16 @@
+sequenceDiagram
+  actor User
+  participant main as main
+  participant run as run
+  participant tally as tally
+  participant _load_subset as _load_subset
+  participant read as read
+  participant _dataset_root as _dataset_root
+  main->>run: direct call in indexed source
+  main->>tally: direct call in indexed source
+  _load_subset->>read: direct call in indexed source
+  _load_subset->>_dataset_root: direct call in indexed source
+  run_parity_for->>_load_subset: direct call in indexed source
+  run_parity_for->>check: direct call in indexed source
+  run_parity_for->>_close: direct call in indexed source
+  main->>run_parity_for: direct call in indexed source
